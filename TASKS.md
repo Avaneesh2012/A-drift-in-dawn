@@ -8,28 +8,35 @@ Check a box when a task is done. Put your name next to a task when you start it.
 - [ ] Start the work log and keep it updated every session (Arjun, Nihaan)
 - [ ] Decide which fear World 3 is about (Everyone)
 
-## Code: Setup (Avaneesh, Retesh)
-- [ ] Set up the Phaser 3 project in this repo
-- [ ] Set up public hosting for the playable build
-- [ ] Add placeholder sprites so coding isn't blocked by art
+## Code: Avaneesh (major systems)
+- [ ] Phaser 3 project setup: folder structure, scenes and how they connect
+- [ ] Player controller and the stats and leveling system (stamina, oil, agility, upgrades)
+- [ ] Branching dialogue engine (choices, flags that affect the ending)
+- [ ] World 1: Predator Lands stealth (predator vision cones, detection, safe zones)
+- [ ] World 2: Labyrinth lighting (lantern light radius, darkness that chases you, oil timer)
+- [ ] World 3 and the Final World: Tower puzzles (levers, pulleys, sliding blocks) and the final level that mixes every mechanic
 
-## Code: Core systems (Avaneesh, Retesh)
-- [ ] Main menu: New Game, Continue, Settings
-- [ ] Save and load system (level saves)
-- [ ] Player movement and controls
-- [ ] Stats system (stamina, oil, agility)
-- [ ] Leveling and upgrades after each world
-- [ ] Dialogue system with choices (branching)
-- [ ] Cyu AI assistant dialogue and hints
-
-## Code: Levels (Avaneesh, Retesh)
-- [ ] World 0: Crash base tutorial
-- [ ] Asteroid dodging between worlds
-- [ ] World 1: Predator Lands (stealth, stamina, bushes, safe zones, predator vision)
-- [ ] World 2: Labyrinth (maze, lantern oil timer, darkness that follows you, Moria puzzles)
-- [ ] World 3: Tower (levers, pulleys, sliding blocks, Caesar and the hidden stairs gag)
-- [ ] World 4: Final area that mixes all mechanics
-- [ ] Ending with the Cyu twist
+## Code: Retesh (smaller tasks)
+- [ ] Placeholder sprites (colored boxes) so coding isn't blocked by art
+- [ ] Main menu screen: New Game, Continue, Settings
+- [ ] Settings menu (music and sound volume)
+- [ ] Pause menu (resume, restart level, quit to menu)
+- [ ] Save and load with browser local storage (Continue, level saves)
+- [ ] HUD: stamina bar, oil meter, current stats
+- [ ] In-game controls and directions screen (TSA needs this)
+- [ ] Scene transitions (fade in and out between levels)
+- [ ] Level restart when the player gets caught or the darkness touches you
+- [ ] Level complete and resource collected screens
+- [ ] Asteroid dodging scene between worlds
+- [ ] World 0: Crash base tutorial (wake-up scene, control prompts)
+- [ ] Write Cyu's hint and dialogue lines with the dialogue engine
+- [ ] Caesar's hidden stairs gag
+- [ ] Ending cutscene with the Cyu twist
+- [ ] Credits screen
+- [ ] Sound effects and music
+- [ ] Swap the placeholders for the real sprites when the art is done
+- [ ] Set up public hosting for the playable build (for example itch.io)
+- [ ] Fix bugs found in playtesting
 
 ## Art (Angad, Niko, Nihaan)
 ### Backgrounds
