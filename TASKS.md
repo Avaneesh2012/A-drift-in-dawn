@@ -6,12 +6,12 @@ Check a box when a task is done. Put your name next to a task when you start it.
 - [ ] Confirm the competition deadline with our advisor (Everyone)
 - [ ] Add the color palette hex codes to GOALS.md (Angad, Niko)
 - [ ] Start the work log and keep it updated every session (Arjun, Nihaan)
-- [ ] Decide which fear World 3 is about (Everyone)
 
 ## Code: Avaneesh (major systems)
 - [ ] Phaser 3 project setup: folder structure, scenes and how they connect
-- [ ] Player controller and the stats and leveling system (stamina, oil, agility, upgrades)
-- [ ] Branching dialogue engine (choices, flags that affect the ending)
+- [ ] Player controller and the leveling and upgrade system (upgrade points, ship hull, oil, stamina; no movement upgrades)
+- [ ] Sonar scanner (pulse about once a minute that briefly shows predators, upgradeable frequency and range)
+- [ ] Branching dialogue engine (choices that change how characters respond; the ending stays the same)
 - [ ] World 1: Predator Lands stealth (predator vision cones, detection, safe zones)
 - [ ] World 2: Labyrinth lighting (lantern light radius, darkness that chases you, oil timer)
 - [ ] World 3 and the Final World: Tower puzzles (levers, pulleys, sliding blocks) and the final level that mixes every mechanic
@@ -23,6 +23,7 @@ Check a box when a task is done. Put your name next to a task when you start it.
 - [ ] Pause menu (resume, restart level, quit to menu)
 - [ ] Save and load with browser local storage (Continue, level saves)
 - [ ] HUD: stamina bar, oil meter, current stats
+- [ ] Ship upgrade screen between worlds (spend upgrade points, show what each upgrade does)
 - [ ] In-game controls and directions screen (TSA needs this)
 - [ ] Scene transitions (fade in and out between levels)
 - [ ] Level restart when the player gets caught or the darkness touches you
