@@ -1,10 +1,9 @@
-# A Drift in Dusk: Tasks
+# A Drift in Dawn: Tasks
 
 Check a box when a task is done. Put your name next to a task when you start it.
 
 ## Now
 - [ ] Confirm the competition deadline with our advisor (Everyone)
-- [ ] Add the color palette hex codes to GOALS.md (Angad, Niko)
 - [ ] Start the work log and keep it updated every session (Arjun, Nihaan)
 
 ## Code: Avaneesh (major systems)
