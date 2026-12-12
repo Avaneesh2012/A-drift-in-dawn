@@ -1,4 +1,4 @@
-# A Drift in Dusk: Goals
+# A Drift in Dawn: Goals
 
 ## Competition
 - **Event:** TSA High School Video Game Design, Pennsylvania Region 5
@@ -53,7 +53,18 @@ You wake from cryo sleep after crashing on Exxon, 142 million light years from E
 ## Art direction
 - Gloomy and full of purple, for both characters and backgrounds
 - Light vs. darkness
-- Palette: TBD. Designers, please add the hex codes here.
+- Palette (from the team's reference image):
+
+| Color | Hex | Use |
+|-------|-----|-----|
+| Night sky | `#251830` | Darkest background, the darkness |
+| Deep purple | `#382044` | Shadows, far background |
+| Purple | `#662A72` | Main purple, mid-ground |
+| Magenta | `#9E3E91` | Highlights on purple |
+| Hot pink | `#ED56B1` | Bright accents, important objects |
+| Salmon pink | `#F892A0` | Warm light, lantern glow |
+| Peach | `#FBC1B1` | Brightest highlights |
+| White | `#FFFFFF` | Stars, sparkles, text |
 
 ## Tech
 - **Engine:** Phaser 3 (JavaScript)
