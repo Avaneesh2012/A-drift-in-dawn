@@ -66,8 +66,17 @@ You wake from cryo sleep after crashing on Exxon, 142 million light years from E
 | Peach | `#FBC1B1` | Brightest highlights |
 | White | `#FFFFFF` | Stars, sparkles, text |
 
+### Art specs
+- **Style:** Pixel art, using only the 8 palette colors
+- **Tool:** Aseprite (load `A Drift in Dawn palette.gpl` from the Drive folder)
+- **Tile and sprite size:** 16x16 pixels. Characters can be taller (for example 16x32).
+- **Game screen size:** 480x270 pixels, scaled up 4x to 1920x1080. Backgrounds are drawn at 480x270, or wider for levels that scroll.
+- **Export:** File > Export Sprite Sheet, with JSON Data set to Array and Meta: Tags turned on. Save the PNG and JSON with the same name (for example `player.png` and `player.json`).
+- **Animations:** Use Aseprite tags to name them (for example `idle`, `walk`, `jump`).
+- **Where art goes:** The shared Google Drive folder. Keep the .aseprite source files there too. The coders copy the exports into the repo.
+
 ## Tech
-- **Engine:** Phaser 3 (JavaScript)
+- **Engine:** Phaser 3 (JavaScript), with pixel art mode on so sprites stay sharp
 - **Platform:** Web browser
 - **Saves:** Browser local storage (Continue and level saves)
 - **Hosting:** A public URL for judges. The repo stays private.
