@@ -5,7 +5,7 @@
 //   .  empty       #  ground      P  player start
 //   B  bush        E  predator    F  finish flag
 //   C  crate (push it, stand on it)
-//   L  ladder (bottom of the ladder; it reaches up about 7 tiles)
+//   L  ladder (bottom of the ladder; it reaches up 8 tiles)
 //   J  spring (jump pad)
 // Edit the map to change the level. Keep every row the same length.
 // Tip: bushes go inside a predator's patrol path, so it walks past you while you hide.
@@ -23,7 +23,7 @@ const TEST_LEVEL = [
   '............................................................',
   '............................................................',
   '............................................................',
-  '..............................####..........................',
+  '...............................####.........................',
   '............................................................',
   '............................................................',
   '.........................####...............................',
@@ -137,7 +137,7 @@ class TestLevelScene extends Phaser.Scene {
 
   makeLadder(x, y) {
     const bottom = y + TILE / 2;
-    const height = TILE * 7; // reaches the high platform
+    const height = TILE * 8; // reaches just above the high platform
     const ladder = this.ladders.create(x, bottom - height / 2, 'ladder');
     ladder.setDisplaySize(SPRITES.ladder.width * ART_SCALE, height).setDepth(0);
     ladder.refreshBody(); // static bodies need this after resizing
