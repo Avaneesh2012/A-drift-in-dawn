@@ -1,9 +1,17 @@
-// Boot: makes the placeholder art, then opens the main menu.
-// When the designers' sprites arrive, load them here in preload() instead,
-// for example: this.load.aseprite('player', 'assets/player.png', 'assets/player.json');
+// Boot: loads the designers' sprites, makes placeholder art for the rest, then opens the main menu.
 class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
+  }
+
+  preload() {
+    // Nikolai's sprites (see src/sprites.js)
+    this.load.image('crate', SPRITES.crate.data);
+    this.load.image('ladder', SPRITES.ladder.data);
+    this.load.spritesheet('spring', SPRITES.spring.data, {
+      frameWidth: SPRITES.spring.width,
+      frameHeight: SPRITES.spring.height,
+    });
   }
 
   create() {
@@ -13,6 +21,13 @@ class BootScene extends Phaser.Scene {
     this.makeBox('ground', TILE, TILE, COLORS.purple, COLORS.magenta);
     this.makeBox('bush', TILE, TILE, COLORS.magenta, COLORS.purple);
     this.makeBox('flag', TILE, TILE * 2, COLORS.salmon, COLORS.peach);
+
+    // Spring: squash, then spring open, then back to resting
+    this.anims.create({
+      key: 'spring-bounce',
+      frames: this.anims.generateFrameNumbers('spring', { frames: [1, 2, 3, 4, 5, 6, 7, 0] }),
+      frameRate: 24,
+    });
 
     this.scene.start('Menu');
   }
