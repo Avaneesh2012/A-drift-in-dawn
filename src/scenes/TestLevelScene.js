@@ -8,6 +8,11 @@
 //   L  ladder (bottom of the ladder; it reaches up about 7 tiles)
 //   J  spring (jump pad)
 // Edit the map to change the level. Keep every row the same length.
+// Tip: bushes go inside a predator's patrol path, so it walks past you while you hide.
+
+// Add ?test to the end of the game's link to turn off predator vision while testing.
+const TEST_MODE = new URLSearchParams(window.location.search).has('test');
+
 const TEST_LEVEL = [
   '............................................................',
   '............................................................',
@@ -23,7 +28,7 @@ const TEST_LEVEL = [
   '............................................................',
   '.........................####...............................',
   '............................................................',
-  '..P......BB....E....C.BB.....L...J.....BB....E....BB.....F..',
+  '..P.........BB.E....C.BB.....L...J.........BBE....BB.....F..',
   '###################################...######################',
   '###################################...######################',
 ];
@@ -255,6 +260,7 @@ class TestLevelScene extends Phaser.Scene {
   canSee(predator, eyeY) {
     const dx = this.player.x - predator.x;
     const dy = this.player.y - eyeY;
+    if (TEST_MODE) return false;
     if (dx * predator.dir <= 0) return false; // behind the predator
     if (Math.abs(dx) > VISION_RANGE) return false; // too far away
     return Math.atan2(Math.abs(dy), Math.abs(dx)) <= VISION_HALF_ANGLE;
