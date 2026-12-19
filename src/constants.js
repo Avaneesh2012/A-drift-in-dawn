@@ -1,0 +1,53 @@
+// Shared settings for the whole game. Change numbers here to tune the feel.
+
+// Screen: 480x270 pixels, scaled up to fit the window (4x on a 1080p screen).
+const GAME_WIDTH = 480;
+const GAME_HEIGHT = 270;
+const TILE = 16; // every tile and basic sprite is 16x16
+
+// The 8-color palette from GOALS.md
+const COLORS = {
+  night: 0x251830,
+  deepPurple: 0x382044,
+  purple: 0x662a72,
+  magenta: 0x9e3e91,
+  hotPink: 0xed56b1,
+  salmon: 0xf892a0,
+  peach: 0xfbc1b1,
+  white: 0xffffff,
+};
+
+// Same colors as text strings, for Phaser text objects
+const TEXT_COLORS = {
+  night: '#251830',
+  deepPurple: '#382044',
+  purple: '#662A72',
+  magenta: '#9E3E91',
+  hotPink: '#ED56B1',
+  salmon: '#F892A0',
+  peach: '#FBC1B1',
+  white: '#FFFFFF',
+};
+
+// Placeholder font until the designers make a pixel font
+const FONT = { fontFamily: 'monospace', fontSize: '10px', color: TEXT_COLORS.peach };
+
+// Player movement (pixels per second)
+const GRAVITY = 600;
+const WALK_SPEED = 80;
+const SNEAK_SPEED = 35;
+const SPRINT_SPEED = 140;
+const JUMP_VELOCITY = -260; // about 3.5 tiles high
+const JUMP_BUFFER_MS = 120; // a jump pressed this soon before landing still counts
+
+// Stamina (used for sprinting)
+const STAMINA_MAX = 100;
+const STAMINA_DRAIN = 40; // per second while sprinting
+const STAMINA_REGEN = 15; // per second otherwise
+const STAMINA_REGEN_HIDDEN = 35; // per second while hidden in a bush
+
+// Predators
+const PREDATOR_SPEED = 30;
+const PREDATOR_PATROL = 64; // how far they walk each way from their start
+const VISION_RANGE = 90; // how far they can see
+const VISION_HALF_ANGLE = Math.PI / 9; // 20 degrees above and below eye level
