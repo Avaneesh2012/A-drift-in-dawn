@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>A Drift in Dawn</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #251830;
+      overflow: hidden;
+    }
+    #game {
+      width: 100vw;
+      height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+
+  <!-- Phaser 3 game engine -->
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+
+  <!-- Our game. Order matters: settings first, then scenes, then main.js last. -->
+  <script src="src/constants.js"></script>
+  <script src="src/scenes/BootScene.js"></script>
+  <script src="src/scenes/MenuScene.js"></script>
+  <script src="src/scenes/ControlsScene.js"></script>
+  <script src="src/scenes/TestLevelScene.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>
