@@ -39,6 +39,9 @@ const SNEAK_SPEED = 35;
 const SPRINT_SPEED = 140;
 const JUMP_VELOCITY = -260; // about 3.5 tiles high
 const JUMP_BUFFER_MS = 120; // a jump pressed this soon before landing still counts
+const CLIMB_SPEED = 60; // on ladders
+const SPRING_VELOCITY = -420; // springs launch about 9 tiles high
+const ART_SCALE = 0.5; // the designers' art is drawn at 2x, so show it at half size
 
 // Stamina (used for sprinting)
 const STAMINA_MAX = 100;
