@@ -21,14 +21,14 @@ const TEST_LEVEL = [
   '............................................................',
   '............................................................',
   '............................................................',
-  '............................................................',
+  '........................................####................',
   '............................................................',
   '...............................####.........................',
   '............................................................',
   '............................................................',
   '.........................####...............................',
   '............................................................',
-  '..P.........BB.E....C.BB.....L...J.........BBE....BB.....F..',
+  '..P.........BB.E....C.BB.....L.........J...BBE....BB.....F..',
   '###################################...######################',
   '###################################...######################',
 ];
@@ -197,12 +197,15 @@ class TestLevelScene extends Phaser.Scene {
 
     // Ladders: hold Up or Down while touching one to climb
     const up = k.UP.isDown || k.W.isDown;
-    const onLadder = this.physics.overlap(this.player, this.ladders);
-    if (!onLadder) this.climbing = false;
+    let ladder = null;
+    this.physics.overlap(this.player, this.ladders, (player, touched) => (ladder = touched));
+    if (!ladder) this.climbing = false;
     else if (up || (sneaking && !onGround)) this.climbing = true;
     body.setAllowGravity(!this.climbing);
     if (this.climbing) {
       this.player.setVelocityY(up ? -CLIMB_SPEED : sneaking ? CLIMB_SPEED : 0);
+      if (up && body.bottom <= ladder.body.top + 2) this.player.setVelocityY(0); // stop at the top, then walk off
+      if (!left && !right) this.player.x = ladder.x; // stay centered so you don't snag on nearby platforms
       this.jumpPressedAt = -Infinity; // Up climbs instead of jumping
     }
 
