@@ -4,6 +4,9 @@
 // Level map. Each character is one 16x16 tile:
 //   .  empty       #  ground      P  player start
 //   B  bush        E  predator    F  finish flag
+//   C  crate (push it, stand on it)
+//   L  ladder (bottom of the ladder; it reaches up about 7 tiles)
+//   J  spring (jump pad)
 // Edit the map to change the level. Keep every row the same length.
 const TEST_LEVEL = [
   '............................................................',
@@ -20,7 +23,7 @@ const TEST_LEVEL = [
   '............................................................',
   '.........................####...............................',
   '............................................................',
-  '..P......BB....E......BB...............BB....E....BB.....F..',
+  '..P......BB....E....C.BB.....L...J.....BB....E....BB.....F..',
   '###################################...######################',
   '###################################...######################',
 ];
@@ -42,6 +45,9 @@ class TestLevelScene extends Phaser.Scene {
     this.ground = this.physics.add.staticGroup();
     this.bushes = this.physics.add.staticGroup();
     this.flags = this.physics.add.staticGroup();
+    this.ladders = this.physics.add.staticGroup();
+    this.springs = this.physics.add.staticGroup();
+    this.crates = this.physics.add.group();
     this.predators = [];
     let start = { x: TILE * 2, y: TILE * 10 };
 
@@ -55,6 +61,9 @@ class TestLevelScene extends Phaser.Scene {
         else if (cell === 'F') this.flags.create(x, y - TILE / 2, 'flag');
         else if (cell === 'E') this.predators.push(this.makePredator(x, y));
         else if (cell === 'P') start = { x, y };
+        else if (cell === 'C') this.makeCrate(x, y);
+        else if (cell === 'L') this.makeLadder(x, y);
+        else if (cell === 'J') this.makeSpring(x, y);
       });
     });
 
@@ -63,6 +72,15 @@ class TestLevelScene extends Phaser.Scene {
     this.player.setCollideWorldBounds(true);
     this.physics.add.collider(this.player, this.ground);
     this.physics.add.overlap(this.player, this.flags, () => this.endLevel('LEVEL COMPLETE', true));
+
+    // Crates: fall onto the ground, the player can push them and stand on them
+    this.physics.add.collider(this.crates, this.ground);
+    this.physics.add.collider(this.crates, this.crates);
+    this.physics.add.collider(this.player, this.crates);
+
+    // Springs: landing on one launches you up
+    this.physics.add.overlap(this.player, this.springs, (player, spring) => this.bounce(spring));
+    this.climbing = false;
 
     // Camera follows the player
     this.cameras.main.setBounds(0, 0, worldWidth, worldHeight);
@@ -96,13 +114,42 @@ class TestLevelScene extends Phaser.Scene {
       .setDepth(10);
     // Control hints at the top of the screen, fading out after 8 seconds
     const hints = this.add
-      .text(8, 32, 'Arrows/WASD move   Up/W/Space jump   Hold S sneak (hide in bushes)\nHold Shift sprint   Esc menu', {
+      .text(8, 32, 'Arrows/WASD move   Up/W/Space jump   Hold S sneak (hide in bushes)\nHold Shift sprint   Up/Down climb ladders   Push crates   Esc menu', {
         ...FONT,
         color: TEXT_COLORS.magenta,
       })
       .setScrollFactor(0)
       .setDepth(10);
     this.tweens.add({ targets: hints, alpha: 0, delay: 8000, duration: 1000 });
+  }
+
+  // x, y is the center of the map tile. Objects sit on the bottom of their tile.
+  makeCrate(x, y) {
+    const crate = this.crates.create(x, y, 'crate').setScale(ART_SCALE).setDepth(1);
+    crate.setDragX(800); // stops quickly when you stop pushing
+    crate.setCollideWorldBounds(true);
+  }
+
+  makeLadder(x, y) {
+    const bottom = y + TILE / 2;
+    const height = TILE * 7; // reaches the high platform
+    const ladder = this.ladders.create(x, bottom - height / 2, 'ladder');
+    ladder.setDisplaySize(SPRITES.ladder.width * ART_SCALE, height).setDepth(0);
+    ladder.refreshBody(); // static bodies need this after resizing
+  }
+
+  makeSpring(x, y) {
+    const spring = this.springs.create(x, 0, 'spring', 0).setScale(ART_SCALE).setDepth(1);
+    spring.y = y + TILE / 2 - spring.displayHeight / 2; // stand it on the ground
+    spring.refreshBody();
+  }
+
+  bounce(spring) {
+    const body = this.player.body;
+    const landingOnTop = body.velocity.y >= 0 && body.bottom <= spring.body.top + 8;
+    if (!landingOnTop || this.climbing) return;
+    this.player.setVelocityY(SPRING_VELOCITY);
+    spring.play('spring-bounce');
   }
 
   makePredator(x, y) {
@@ -142,6 +189,17 @@ class TestLevelScene extends Phaser.Scene {
     if (right) velocityX += speed;
     this.player.setVelocityX(velocityX);
     if (velocityX !== 0) this.player.setFlipX(velocityX < 0);
+
+    // Ladders: hold Up or Down while touching one to climb
+    const up = k.UP.isDown || k.W.isDown;
+    const onLadder = this.physics.overlap(this.player, this.ladders);
+    if (!onLadder) this.climbing = false;
+    else if (up || (sneaking && !onGround)) this.climbing = true;
+    body.setAllowGravity(!this.climbing);
+    if (this.climbing) {
+      this.player.setVelocityY(up ? -CLIMB_SPEED : sneaking ? CLIMB_SPEED : 0);
+      this.jumpPressedAt = -Infinity; // Up climbs instead of jumping
+    }
 
     if (jumpPressed && onGround && !sneaking) {
       this.player.setVelocityY(JUMP_VELOCITY);
