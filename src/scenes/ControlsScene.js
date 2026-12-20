@@ -14,7 +14,7 @@ class ControlsScene extends Phaser.Scene {
       ['Move', 'Arrow keys or A / D'],
       ['Jump', 'Up, W or Space'],
       ['Sneak', 'Hold Down or S'],
-      ['Hide', 'Sneak inside a bush'],
+      ['Hide', 'Drop into water'],
       ['Sprint', 'Hold Shift (uses stamina)'],
       ['Climb', 'Up / Down on a ladder'],
       ['Menu', 'Esc'],
