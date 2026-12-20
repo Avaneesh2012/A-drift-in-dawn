@@ -1,4 +1,4 @@
-// Main menu: New Game, Continue, Controls.
+// Main menu: Start, Continue, Controls.
 // Use the arrow keys (or W/S) and Enter, or click with the mouse.
 class MenuScene extends Phaser.Scene {
   constructor() {
@@ -11,21 +11,28 @@ class MenuScene extends Phaser.Scene {
     this.add.text(cx, 64, 'A DRIFT IN DAWN', { ...FONT, fontSize: '24px', color: TEXT_COLORS.hotPink }).setOrigin(0.5);
     this.add.text(cx, 90, 'placeholder build', { ...FONT, color: TEXT_COLORS.magenta }).setOrigin(0.5);
 
+    // image: a designer's button sprite (otherwise the label is shown as text)
     // action: null means the button is not working yet
     this.options = [
-      { label: 'New Game', action: () => this.scene.start('TestLevel') },
-      { label: 'Continue', action: null }, // Retesh: connect this to the save system
-      { label: 'Controls', action: () => this.scene.start('Controls') },
+      { label: 'Start', image: 'start-button', y: 140, action: () => this.scene.start('TestLevel') },
+      { label: 'Continue', y: 170, action: null }, // Retesh: connect this to the save system
+      { label: 'Controls', y: 192, action: () => this.scene.start('Controls') },
     ];
 
-    this.items = this.options.map((option, i) =>
-      this.add
-        .text(cx, 140 + i * 22, option.label, { ...FONT, fontSize: '14px' })
-        .setOrigin(0.5)
+    this.items = this.options.map((option, i) => {
+      const item = option.image
+        ? this.add.image(cx, option.y, option.image)
+        : this.add.text(cx, option.y, option.label, { ...FONT, fontSize: '14px' }).setOrigin(0.5);
+      return item
         .setInteractive({ useHandCursor: true })
         .on('pointerover', () => this.select(i))
-        .on('pointerdown', () => this.choose(i))
-    );
+        .on('pointerdown', () => this.choose(i));
+    });
+
+    // Arrows on both sides of the selected button
+    const arrowStyle = { ...FONT, fontSize: '14px', color: TEXT_COLORS.hotPink };
+    this.leftArrow = this.add.text(0, 0, '>', arrowStyle).setOrigin(1, 0.5);
+    this.rightArrow = this.add.text(0, 0, '<', arrowStyle).setOrigin(0, 0.5);
 
     this.select(0);
 
@@ -47,13 +54,18 @@ class MenuScene extends Phaser.Scene {
     this.items.forEach((item, i) => {
       const option = this.options[i];
       const isSelected = i === index;
-      item.setText(isSelected ? `> ${option.label} <` : option.label);
-      if (!option.action) {
+      if (option.image) {
+        item.setAlpha(isSelected ? 1 : 0.7); // the sprite dims when it isn't selected
+      } else if (!option.action) {
         item.setColor(TEXT_COLORS.purple); // greyed out
       } else {
         item.setColor(isSelected ? TEXT_COLORS.hotPink : TEXT_COLORS.peach);
       }
     });
+    const chosen = this.items[index];
+    const gap = 6;
+    this.leftArrow.setPosition(chosen.x - chosen.displayWidth / 2 - gap, chosen.y);
+    this.rightArrow.setPosition(chosen.x + chosen.displayWidth / 2 + gap, chosen.y);
   }
 
   choose(index) {
