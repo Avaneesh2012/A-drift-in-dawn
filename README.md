@@ -2,7 +2,9 @@
 
 TSA Video Game Design, Pennsylvania Region 5. Built with **Phaser 3**.
 
-Right now the game uses colored boxes as placeholders. They get replaced when the designers' Aseprite sprites come in.
+**Play it:** https://avaneesh2012.github.io/A-drift-in-dawn/ (add `?test` to the end of the link so predators can't smell you while testing). After a push, GitHub Pages can take about 10 minutes to update.
+
+Most things are still colored boxes. Nikolai's crate, ladder and spring sprites are in (see `src/sprites.js`); the rest get replaced as the designers' Aseprite sprites come in.
 
 ## How to run it
 
@@ -18,25 +20,28 @@ The game loads Phaser from the internet, so you need to be online.
 | --- | --- |
 | Move | Arrows or A / D |
 | Jump | Up, W or Space |
-| Sneak (hide when inside a bush) | Hold Down or S |
+| Sneak (predators have to be closer to smell you) | Hold Down or S |
+| Hide | Drop into water |
 | Sprint (uses stamina) | Hold Shift |
+| Climb | Up / Down on a ladder |
 | Back to menu | Esc |
 
-Reach the salmon flag without a predator seeing you. Getting spotted or falling restarts the level.
+Reach the salmon flag without a predator smelling you. Each predator's scent range is the faint circle around it. Drop into a pool of water to hide, let the predator walk over you, then get out behind it. Getting smelled or falling restarts the level.
 
 ## Files
 
 ```
 index.html                 loads Phaser and every script below, in order
 src/constants.js           screen size, palette colors, speeds, stamina numbers
+src/sprites.js             the designers' sprites, embedded as text so they work anywhere
 src/main.js                Phaser settings and the list of scenes
-src/scenes/BootScene.js    makes the placeholder boxes (later: loads the sprites)
+src/scenes/BootScene.js    loads the sprites and makes the placeholder boxes
 src/scenes/MenuScene.js    title menu: New Game, Continue, Controls
 src/scenes/ControlsScene.js
-src/scenes/TestLevelScene.js  test level: walking, jumping, sneaking, hiding, predators
+src/scenes/TestLevelScene.js  test level: walking, jumping, hiding in water, predators, crate, ladder, spring
 ```
 
-Most balance numbers (speed, jump height, stamina, predator vision) are in `src/constants.js`, so you can tweak them there.
+Most balance numbers (speed, jump height, stamina, predator scent range) are in `src/constants.js`, so you can tweak them there.
 
 ### Adding a new scene
 
@@ -64,7 +69,7 @@ Keep sprites 16x16 and use only the 8 palette colors (see GOALS.md).
 ## Rules to remember (TSA)
 
 - Everything must be E-rated and original. Any outside asset (sound, font) needs its license written down for the copyright checklist.
-- The final game has to be playable online at a link (we plan to use itch.io), not a download.
+- The final game has to be playable online at a link, not a download. We use GitHub Pages (link at the top).
 - Log your work in the work log every time you code.
 
 See `GOALS.md` and `TASKS.md` for the plan and who does what.
