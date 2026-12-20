@@ -121,7 +121,7 @@ class TestLevelScene extends Phaser.Scene {
       .setDepth(10);
     // Control hints at the top of the screen, fading out after 8 seconds
     const hints = this.add
-      .text(8, 32, 'Arrows/WASD move   Up/W/Space jump   Drop into water to hide your scent\nHold S sneak   Hold Shift sprint   Up/Down climb ladders   Push crates   Esc menu', {
+      .text(8, 32, 'Arrows/WASD move   Up/W/Space jump   Hold S sneak   Hold Shift sprint\nDrop into water to hide   Up/Down climb ladders   Push crates   Esc menu', {
         ...FONT,
         color: TEXT_COLORS.magenta,
       })
