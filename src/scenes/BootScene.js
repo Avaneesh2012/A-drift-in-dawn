@@ -8,6 +8,7 @@ class BootScene extends Phaser.Scene {
     // Nikolai's sprites (see src/sprites.js)
     this.load.image('crate', SPRITES.crate.data);
     this.load.image('ladder', SPRITES.ladder.data);
+    this.load.image('start-button', SPRITES.startButton.data);
     this.load.spritesheet('spring', SPRITES.spring.data, {
       frameWidth: SPRITES.spring.width,
       frameHeight: SPRITES.spring.height,
