@@ -3,14 +3,15 @@
 
 // Level map. Each character is one 16x16 tile:
 //   .  empty       #  ground      P  player start
-//   B  bush        E  predator    F  finish flag
+//   ~  water       E  predator    F  finish flag
 //   C  crate (push it, stand on it)
 //   L  ladder (bottom of the ladder; it reaches up 8 tiles)
 //   J  spring (jump pad)
 // Edit the map to change the level. Keep every row the same length.
-// Tip: bushes go inside a predator's patrol path, so it walks past you while you hide.
+// Water goes in the ground row, so you drop into it. Put pools inside a predator's
+// patrol path: hide underwater, let it walk over you, then go the other way.
 
-// Add ?test to the end of the game's link to turn off predator vision while testing.
+// Add ?test to the end of the game's link so predators can't smell you while testing.
 const TEST_MODE = new URLSearchParams(window.location.search).has('test');
 
 const TEST_LEVEL = [
@@ -28,8 +29,8 @@ const TEST_LEVEL = [
   '............................................................',
   '.........................####...............................',
   '............................................................',
-  '..P.........BB.E....C.BB.....L.........J...BBE....BB.....F..',
-  '###################################...######################',
+  '..P............E....C........L.........J.....E...........F..',
+  '##############~~###################...######~~##############',
   '###################################...######################',
 ];
 
@@ -48,7 +49,7 @@ class TestLevelScene extends Phaser.Scene {
     this.physics.world.setBoundsCollision(true, true, true, false);
 
     this.ground = this.physics.add.staticGroup();
-    this.bushes = this.physics.add.staticGroup();
+    this.water = this.physics.add.staticGroup();
     this.flags = this.physics.add.staticGroup();
     this.ladders = this.physics.add.staticGroup();
     this.springs = this.physics.add.staticGroup();
@@ -62,7 +63,7 @@ class TestLevelScene extends Phaser.Scene {
         const x = c * TILE + TILE / 2;
         const y = r * TILE + TILE / 2;
         if (cell === '#') this.ground.create(x, y, 'ground');
-        else if (cell === 'B') this.bushes.create(x, y, 'bush').setDepth(2); // drawn in front of the player
+        else if (cell === '~') this.water.create(x, y, 'water').setDepth(2).setAlpha(0.85); // drawn in front of the player
         else if (cell === 'F') this.flags.create(x, y - TILE / 2, 'flag');
         else if (cell === 'E') this.predators.push(this.makePredator(x, y));
         else if (cell === 'P') start = { x, y };
@@ -106,10 +107,11 @@ class TestLevelScene extends Phaser.Scene {
     // State
     this.stamina = STAMINA_MAX;
     this.hidden = false;
+    this.sneaking = false;
     this.ended = false;
 
     // Drawing layers
-    this.visionCones = this.add.graphics().setDepth(0);
+    this.scentRings = this.add.graphics().setDepth(0);
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(10);
     this.add.text(8, 16, 'STAMINA', { ...FONT, color: TEXT_COLORS.salmon }).setScrollFactor(0).setDepth(10);
     this.statusText = this.add
@@ -119,7 +121,7 @@ class TestLevelScene extends Phaser.Scene {
       .setDepth(10);
     // Control hints at the top of the screen, fading out after 8 seconds
     const hints = this.add
-      .text(8, 32, 'Arrows/WASD move   Up/W/Space jump   Hold S sneak (hide in bushes)\nHold Shift sprint   Up/Down climb ladders   Push crates   Esc menu', {
+      .text(8, 32, 'Arrows/WASD move   Up/W/Space jump   Drop into water to hide your scent\nHold S sneak   Hold Shift sprint   Up/Down climb ladders   Push crates   Esc menu', {
         ...FONT,
         color: TEXT_COLORS.magenta,
       })
@@ -214,10 +216,14 @@ class TestLevelScene extends Phaser.Scene {
       this.jumpPressedAt = -Infinity; // used up
     }
 
-    // Hiding: sneak while inside a bush
-    const inBush = this.physics.overlap(this.player, this.bushes);
-    this.hidden = inBush && sneaking;
-    this.player.setAlpha(this.hidden ? 0.4 : sneaking ? 0.75 : 1);
+    // Hiding: underwater, predators can't smell you
+    let submerged = false;
+    this.physics.overlap(this.player, this.water, (player, pool) => {
+      if (body.top >= pool.body.top - 4) submerged = true;
+    });
+    this.hidden = submerged;
+    this.sneaking = sneaking;
+    this.player.setAlpha(sneaking && !this.hidden ? 0.75 : 1);
 
     // Stamina: sprinting uses it, resting refills it (faster while hidden)
     if (sprinting) {
@@ -227,11 +233,11 @@ class TestLevelScene extends Phaser.Scene {
     }
     this.stamina = Phaser.Math.Clamp(this.stamina, 0, STAMINA_MAX);
 
-    this.statusText.setText(this.hidden ? 'HIDDEN' : sneaking ? 'SNEAKING' : '');
+    this.statusText.setText(this.hidden ? 'HIDDEN (UNDERWATER)' : sneaking ? 'SNEAKING' : '');
   }
 
   updatePredators(seconds) {
-    this.visionCones.clear();
+    this.scentRings.clear();
 
     for (const predator of this.predators) {
       // Walk back and forth around the starting spot
@@ -242,31 +248,24 @@ class TestLevelScene extends Phaser.Scene {
       }
       predator.setFlipX(predator.dir < 0);
 
-      // Vision cone
-      const eyeY = predator.y - 4;
-      const farX = predator.x + predator.dir * VISION_RANGE;
-      const spread = VISION_RANGE * Math.tan(VISION_HALF_ANGLE);
-      const sees = !this.hidden && this.canSee(predator, eyeY);
+      // Scent: get too close and the predator smells you. Sneaking lets you get a little closer.
+      const range = this.sneaking ? SCENT_RANGE_SNEAK : SCENT_RANGE;
+      const smells = !this.hidden && this.canSmell(predator, range);
 
-      this.visionCones.fillStyle(sees ? COLORS.hotPink : COLORS.salmon, sees ? 0.5 : 0.2);
-      this.visionCones.fillTriangle(predator.x, eyeY, farX, eyeY - spread, farX, eyeY + spread);
+      this.scentRings.lineStyle(1, smells ? COLORS.hotPink : COLORS.salmon, smells ? 0.9 : 0.35);
+      this.scentRings.strokeCircle(predator.x, predator.y, range);
 
-      if (sees) {
-        this.endLevel('SPOTTED!', false);
+      if (smells) {
+        this.endLevel('IT SMELLED YOU!', false);
         return;
       }
     }
   }
 
-  // True if the player is inside this predator's vision cone.
-  // (No walls block vision yet. Avaneesh: add line-of-sight for the real level.)
-  canSee(predator, eyeY) {
-    const dx = this.player.x - predator.x;
-    const dy = this.player.y - eyeY;
+  // True if the player is close enough for this predator to smell them.
+  canSmell(predator, range) {
     if (TEST_MODE) return false;
-    if (dx * predator.dir <= 0) return false; // behind the predator
-    if (Math.abs(dx) > VISION_RANGE) return false; // too far away
-    return Math.atan2(Math.abs(dy), Math.abs(dx)) <= VISION_HALF_ANGLE;
+    return Phaser.Math.Distance.Between(this.player.x, this.player.y, predator.x, predator.y) < range;
   }
 
   drawHud() {
