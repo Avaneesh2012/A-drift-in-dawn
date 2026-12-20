@@ -14,6 +14,9 @@
 // Add ?test to the end of the game's link so predators can't smell you while testing.
 const TEST_MODE = new URLSearchParams(window.location.search).has('test');
 
+// Where the three HUD meters sit (stamina, sneak, oxygen), measured from the top of the screen
+const HUD_BAR_Y = [8, 19, 30];
+
 const TEST_LEVEL = [
   '............................................................',
   '............................................................',
@@ -54,6 +57,7 @@ class TestLevelScene extends Phaser.Scene {
     this.ladders = this.physics.add.staticGroup();
     this.springs = this.physics.add.staticGroup();
     this.crates = this.physics.add.group();
+    this.predatorGroup = this.physics.add.group();
     this.predators = [];
     let start = { x: TILE * 2, y: TILE * 10 };
 
@@ -84,6 +88,10 @@ class TestLevelScene extends Phaser.Scene {
     this.physics.add.collider(this.crates, this.crates);
     this.physics.add.collider(this.player, this.crates);
 
+    // Predators walk on the ground and on top of the water (right over a hiding player)
+    this.physics.add.collider(this.predatorGroup, this.ground);
+    this.physics.add.collider(this.predatorGroup, this.water);
+
     // Springs: landing on one launches you up
     this.physics.add.overlap(this.player, this.springs, (player, spring) => this.bounce(spring));
     this.climbing = false;
@@ -106,14 +114,25 @@ class TestLevelScene extends Phaser.Scene {
 
     // State
     this.stamina = STAMINA_MAX;
+    this.sneakLeft = SNEAK_MAX_SECONDS;
+    this.sneakCooldownUntil = 0;
+    this.oxygen = OXYGEN_MAX_SECONDS;
     this.hidden = false;
     this.sneaking = false;
+    this.sneakBlocked = false; // trying to sneak during the cooldown
+    this.chased = false;
     this.ended = false;
 
     // Drawing layers
     this.scentRings = this.add.graphics().setDepth(0);
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(10);
-    this.add.text(8, 16, 'STAMINA', { ...FONT, color: TEXT_COLORS.salmon }).setScrollFactor(0).setDepth(10);
+    // Meters in the top-left corner: stamina, sneak, oxygen
+    ['STAMINA', 'SNEAK', 'OXYGEN'].forEach((label, i) => {
+      this.add
+        .text(72, HUD_BAR_Y[i] - 4, label, { ...FONT, color: TEXT_COLORS.salmon })
+        .setScrollFactor(0)
+        .setDepth(10);
+    });
     this.statusText = this.add
       .text(GAME_WIDTH - 8, 6, '', { ...FONT, color: TEXT_COLORS.peach })
       .setOrigin(1, 0)
@@ -121,7 +140,7 @@ class TestLevelScene extends Phaser.Scene {
       .setDepth(10);
     // Control hints at the top of the screen, fading out after 8 seconds
     const hints = this.add
-      .text(8, 32, 'Arrows/WASD move   Up/W/Space jump   Hold S sneak   Hold Shift sprint\nDrop into water to hide   Up/Down climb ladders   Push crates   Esc menu', {
+      .text(8, 42, 'Arrows/WASD move   Up/W/Space jump   Hold S sneak   Hold Shift sprint\nDrop into water to hide   Up/Down climb ladders   Push crates   Esc menu', {
         ...FONT,
         color: TEXT_COLORS.magenta,
       })
@@ -160,9 +179,13 @@ class TestLevelScene extends Phaser.Scene {
   }
 
   makePredator(x, y) {
-    const predator = this.add.image(x, y, 'predator').setDepth(1);
+    const predator = this.predatorGroup.create(x, y, 'predator').setDepth(1);
+    predator.setCollideWorldBounds(true);
     predator.startX = x;
+    predator.startY = y;
     predator.dir = 1; // 1 = facing right, -1 = facing left
+    predator.chasing = false;
+    predator.climbing = false;
     return predator;
   }
 
@@ -171,8 +194,9 @@ class TestLevelScene extends Phaser.Scene {
     const seconds = delta / 1000;
 
     this.movePlayer(time, seconds);
-    this.updatePredators(seconds);
-    this.drawHud();
+    if (this.ended) return; // drowned
+    this.updatePredators();
+    this.drawHud(time);
 
     if (this.player.y > this.worldHeight + TILE * 2) {
       this.endLevel('YOU FELL', false);
@@ -184,9 +208,23 @@ class TestLevelScene extends Phaser.Scene {
     const body = this.player.body;
     const left = k.LEFT.isDown || k.A.isDown;
     const right = k.RIGHT.isDown || k.D.isDown;
-    const sneaking = k.DOWN.isDown || k.S.isDown;
+    const downHeld = k.DOWN.isDown || k.S.isDown;
     const jumpPressed = time - this.jumpPressedAt < JUMP_BUFFER_MS;
     const onGround = body.blocked.down || body.touching.down;
+
+    // Sneak meter: holding Down/S drains it. If it runs out, sneaking is locked for a moment.
+    const coolingDown = time < this.sneakCooldownUntil;
+    const sneaking = downHeld && !coolingDown && this.sneakLeft > 0;
+    if (sneaking) {
+      this.sneakLeft -= seconds;
+      if (this.sneakLeft <= 0) {
+        this.sneakLeft = 0;
+        this.sneakCooldownUntil = time + SNEAK_COOLDOWN_MS;
+      }
+    } else if (!coolingDown) {
+      this.sneakLeft = Math.min(SNEAK_MAX_SECONDS, this.sneakLeft + SNEAK_REFILL_RATE * seconds);
+    }
+    this.sneakBlocked = downHeld && !sneaking;
 
     const sprinting = k.SHIFT.isDown && !sneaking && (left || right) && this.stamina > 0;
     const speed = sneaking ? SNEAK_SPEED : sprinting ? SPRINT_SPEED : WALK_SPEED;
@@ -202,16 +240,16 @@ class TestLevelScene extends Phaser.Scene {
     let ladder = null;
     this.physics.overlap(this.player, this.ladders, (player, touched) => (ladder = touched));
     if (!ladder) this.climbing = false;
-    else if (up || (sneaking && !onGround)) this.climbing = true;
+    else if (up || (downHeld && !onGround)) this.climbing = true;
     body.setAllowGravity(!this.climbing);
     if (this.climbing) {
-      this.player.setVelocityY(up ? -CLIMB_SPEED : sneaking ? CLIMB_SPEED : 0);
+      this.player.setVelocityY(up ? -CLIMB_SPEED : downHeld ? CLIMB_SPEED : 0);
       if (up && body.bottom <= ladder.body.top + 2) this.player.setVelocityY(0); // stop at the top, then walk off
       if (!left && !right) this.player.x = ladder.x; // stay centered so you don't snag on nearby platforms
       this.jumpPressedAt = -Infinity; // Up climbs instead of jumping
     }
 
-    if (jumpPressed && onGround && !sneaking) {
+    if (jumpPressed && onGround && !downHeld) {
       this.player.setVelocityY(JUMP_VELOCITY);
       this.jumpPressedAt = -Infinity; // used up
     }
@@ -233,51 +271,119 @@ class TestLevelScene extends Phaser.Scene {
     }
     this.stamina = Phaser.Math.Clamp(this.stamina, 0, STAMINA_MAX);
 
-    this.statusText.setText(this.hidden ? 'HIDDEN (UNDERWATER)' : sneaking ? 'SNEAKING' : '');
+    // Oxygen: drains while you're underwater, refills once you're out. Run out and you drown.
+    if (this.hidden) {
+      this.oxygen -= seconds;
+      if (this.oxygen <= 0) {
+        this.oxygen = 0;
+        this.endLevel('YOU DROWNED', false);
+      }
+    } else {
+      this.oxygen = Math.min(OXYGEN_MAX_SECONDS, this.oxygen + OXYGEN_REFILL_RATE * seconds);
+    }
   }
 
-  updatePredators(seconds) {
+  updatePredators() {
     this.scentRings.clear();
+    this.chased = false;
+    // Sneaking lets you get a little closer before they smell you
+    const range = this.sneaking ? SCENT_RANGE_SNEAK : SCENT_RANGE;
 
     for (const predator of this.predators) {
-      // Walk back and forth around the starting spot
-      predator.x += predator.dir * PREDATOR_SPEED * seconds;
-      if (Math.abs(predator.x - predator.startX) > PREDATOR_PATROL) {
-        predator.x = predator.startX + Math.sign(predator.x - predator.startX) * PREDATOR_PATROL;
-        predator.dir *= -1;
+      // Fell into a pit: put it back where it started
+      if (predator.y > this.worldHeight + TILE * 2) {
+        predator.setPosition(predator.startX, predator.startY).setVelocity(0, 0);
+        predator.chasing = false;
       }
-      predator.setFlipX(predator.dir < 0);
 
-      // Scent: get too close and the predator smells you. Sneaking lets you get a little closer.
-      const range = this.sneaking ? SCENT_RANGE_SNEAK : SCENT_RANGE;
-      const smells = !this.hidden && this.canSmell(predator, range);
+      // Smell you: start chasing. Hide underwater or get far enough away: it gives up.
+      const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, predator.x, predator.y);
+      if (!predator.chasing && !this.hidden && !TEST_MODE && distance < range) {
+        predator.chasing = true;
+      } else if (predator.chasing && (this.hidden || distance > CHASE_LOSE_RANGE)) {
+        predator.chasing = false;
+      }
 
-      this.scentRings.lineStyle(1, smells ? COLORS.hotPink : COLORS.salmon, smells ? 0.9 : 0.35);
+      if (predator.chasing) this.chase(predator);
+      else this.patrol(predator);
+      if (predator.body.velocity.x !== 0) predator.setFlipX(predator.body.velocity.x < 0);
+      if (predator.chasing) this.chased = true;
+
+      // Scent ring: faint while patrolling, bright while chasing
+      this.scentRings.lineStyle(1, predator.chasing ? COLORS.hotPink : COLORS.salmon, predator.chasing ? 0.9 : 0.35);
       this.scentRings.strokeCircle(predator.x, predator.y, range);
 
-      if (smells) {
-        this.endLevel('IT SMELLED YOU!', false);
+      // Caught: it touched you while you weren't hidden
+      if (!this.hidden && !TEST_MODE && this.physics.overlap(this.player, predator)) {
+        this.endLevel('IT CAUGHT YOU!', false);
         return;
       }
     }
   }
 
-  // True if the player is close enough for this predator to smell them.
-  canSmell(predator, range) {
-    if (TEST_MODE) return false;
-    return Phaser.Math.Distance.Between(this.player.x, this.player.y, predator.x, predator.y) < range;
+  // Walk back and forth around the starting spot (and head back there after a chase)
+  patrol(predator) {
+    predator.climbing = false;
+    predator.body.setAllowGravity(true);
+    const offset = predator.x - predator.startX;
+    if (offset > PREDATOR_PATROL || predator.body.blocked.right) predator.dir = -1;
+    else if (offset < -PREDATOR_PATROL || predator.body.blocked.left) predator.dir = 1;
+    predator.setVelocityX(predator.dir * PREDATOR_SPEED);
   }
 
-  drawHud() {
+  // Run at the player, 1.5x faster than patrolling. Climbs ladders to follow you up.
+  chase(predator) {
+    const body = predator.body;
+    const speed = PREDATOR_SPEED * CHASE_SPEED_MULTIPLIER;
+    const dx = this.player.x - predator.x;
+    const dy = this.player.y - predator.y; // negative means the player is higher up
+    let ladder = null;
+    this.physics.overlap(predator, this.ladders, (p, touched) => (ladder = touched));
+    const atTop = ladder && body.bottom <= ladder.body.top + 2;
+
+    const climbUp = ladder && dy < -TILE / 2 && !atTop;
+    const climbDown = ladder && predator.climbing && dy > TILE / 2 && Math.abs(dx) < TILE;
+    if (climbUp || climbDown) {
+      predator.climbing = true;
+      body.setAllowGravity(false);
+      predator.x = ladder.x;
+      predator.setVelocity(0, climbUp ? -CLIMB_SPEED : CLIMB_SPEED);
+    } else if (ladder && predator.climbing) {
+      // Reached the top (or the player's height): step off the ladder toward the player
+      body.setAllowGravity(false);
+      predator.setVelocity(Math.sign(dx) * speed || speed, 0);
+    } else {
+      predator.climbing = false;
+      body.setAllowGravity(true);
+      predator.setVelocityX(Math.abs(dx) > 2 ? Math.sign(dx) * speed : 0);
+    }
+    predator.dir = Math.sign(dx) || predator.dir;
+  }
+
+  drawBar(y, fraction, fillColor) {
     const width = 60;
-    const fill = (this.stamina / STAMINA_MAX) * width;
-    this.hud.clear();
     this.hud.fillStyle(COLORS.deepPurple, 1);
-    this.hud.fillRect(8, 8, width, 6);
-    this.hud.fillStyle(COLORS.salmon, 1);
-    this.hud.fillRect(8, 8, fill, 6);
+    this.hud.fillRect(8, y, width, 5);
+    this.hud.fillStyle(fillColor, 1);
+    this.hud.fillRect(8, y, fraction * width, 5);
     this.hud.lineStyle(1, COLORS.peach, 1);
-    this.hud.strokeRect(7.5, 7.5, width + 1, 7);
+    this.hud.strokeRect(7.5, y - 0.5, width + 1, 6);
+  }
+
+  drawHud(time) {
+    const coolingDown = time < this.sneakCooldownUntil;
+    const lowOxygen = this.oxygen < OXYGEN_MAX_SECONDS * 0.3;
+    this.hud.clear();
+    this.drawBar(HUD_BAR_Y[0], this.stamina / STAMINA_MAX, COLORS.salmon);
+    this.drawBar(HUD_BAR_Y[1], this.sneakLeft / SNEAK_MAX_SECONDS, coolingDown ? COLORS.purple : COLORS.magenta);
+    this.drawBar(HUD_BAR_Y[2], this.oxygen / OXYGEN_MAX_SECONDS, lowOxygen ? COLORS.hotPink : COLORS.white);
+
+    let status = '';
+    if (this.hidden) status = lowOxygen ? 'HIDDEN - GET AIR!' : 'HIDDEN (UNDERWATER)';
+    else if (this.chased) status = 'IT SMELLS YOU - RUN!';
+    else if (this.sneaking) status = 'SNEAKING';
+    else if (this.sneakBlocked && coolingDown) status = 'SNEAK COOLDOWN';
+    this.statusText.setText(status);
   }
 
   // Shows a message, then restarts the level (caught or fell) or goes to the menu (won)
