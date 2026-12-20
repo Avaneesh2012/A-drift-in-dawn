@@ -47,10 +47,10 @@ const ART_SCALE = 0.5; // the designers' art is drawn at 2x, so show it at half 
 const STAMINA_MAX = 100;
 const STAMINA_DRAIN = 40; // per second while sprinting
 const STAMINA_REGEN = 15; // per second otherwise
-const STAMINA_REGEN_HIDDEN = 35; // per second while hidden in a bush
+const STAMINA_REGEN_HIDDEN = 35; // per second while hiding underwater
 
 // Predators
 const PREDATOR_SPEED = 30;
 const PREDATOR_PATROL = 64; // how far they walk each way from their start
-const VISION_RANGE = 90; // how far they can see
-const VISION_HALF_ANGLE = Math.PI / 9; // 20 degrees above and below eye level
+const SCENT_RANGE = 40; // they smell you if you get this close (pixels)
+const SCENT_RANGE_SNEAK = 28; // sneaking lets you get closer
