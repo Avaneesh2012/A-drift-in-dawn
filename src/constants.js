@@ -49,8 +49,19 @@ const STAMINA_DRAIN = 40; // per second while sprinting
 const STAMINA_REGEN = 15; // per second otherwise
 const STAMINA_REGEN_HIDDEN = 35; // per second while hiding underwater
 
+// Sneaking: you can only sneak for a few seconds at a time
+const SNEAK_MAX_SECONDS = 3; // a full sneak meter lasts this long
+const SNEAK_REFILL_RATE = 1; // seconds of sneak refilled per second when you're not sneaking
+const SNEAK_COOLDOWN_MS = 2000; // if the meter runs out, you can't sneak again for this long
+
+// Oxygen: you can only stay underwater for so long
+const OXYGEN_MAX_SECONDS = 8; // run out and you drown
+const OXYGEN_REFILL_RATE = 3; // refills 3x faster than it drains once you're out of the water
+
 // Predators
 const PREDATOR_SPEED = 30;
 const PREDATOR_PATROL = 64; // how far they walk each way from their start
-const SCENT_RANGE = 40; // they smell you if you get this close (pixels)
+const SCENT_RANGE = 40; // they smell you and start chasing if you get this close (pixels)
 const SCENT_RANGE_SNEAK = 28; // sneaking lets you get closer
+const CHASE_SPEED_MULTIPLIER = 1.5; // chasing predators move 1.5x faster than when patrolling
+const CHASE_LOSE_RANGE = 120; // they give up if you get this far away (or hide underwater)
