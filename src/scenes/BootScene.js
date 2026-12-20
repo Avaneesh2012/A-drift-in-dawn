@@ -19,7 +19,7 @@ class BootScene extends Phaser.Scene {
     this.makeBox('player', TILE, TILE, COLORS.peach, null, COLORS.night);
     this.makeBox('predator', TILE, TILE, COLORS.hotPink, null, COLORS.white);
     this.makeBox('ground', TILE, TILE, COLORS.purple, COLORS.magenta);
-    this.makeBox('bush', TILE, TILE, COLORS.magenta, COLORS.purple);
+    this.makeBox('water', TILE, TILE, COLORS.deepPurple, null);
     this.makeBox('flag', TILE, TILE * 2, COLORS.salmon, COLORS.peach);
 
     // Spring: squash, then spring open, then back to resting
@@ -45,6 +45,12 @@ class BootScene extends Phaser.Scene {
     if (eye !== undefined) {
       g.fillStyle(eye, 1);
       g.fillRect(width - 6, 4, 3, 3);
+    }
+    if (key === 'water') {
+      g.fillStyle(COLORS.salmon, 1); // a little wave line on top
+      g.fillRect(0, 0, width, 1);
+      g.fillRect(3, 3, 4, 1);
+      g.fillRect(10, 6, 3, 1);
     }
     g.generateTexture(key, width, height);
     g.destroy();
