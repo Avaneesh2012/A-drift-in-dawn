@@ -15,22 +15,23 @@
 - [ ] All assets original or properly credited
 
 ## Story
-You wake from cryo sleep after crashing on Exxon, 142 million light years from Earth and 12 million from your destination. With your AI assistant **Cyu**, you visit nearby planets to collect the resources you need to repair your rocket and cryo pod. Each resource is guarded by a character who makes you solve puzzles to earn it.
+You are a space voyager who has spent your whole life exploring the galaxy. An unexpected asteroid cluster wrecks your ship, and you put yourself into cryo sleep as it drifts through space. The ship is pulled in by a planet's gravity and crash-lands on World 1. You wake up badly in need of repairs. As a planet expert, you recognize features of World 1 and work out that it has a resource you need. Each world gets you just enough to limp to the next one: World 1, then World 2, then World 3. Your ship's AI, **Cyu**, gives a few quick instructions at the start.
 
-**Ending (always the same):** Cyu turns out to be evil, and the resources you took were what each planet's people needed to survive.
+At the end of every world, after you grab the resource, you find a hidden shortcut back to your ship, so it makes sense that you can carry the materials back.
+
+**Ending (always the same):** As you leave World 3 with the last materials, Cyu blows up the ship. A glitch in the ship's system shifted Cyu's personality, and Cyu reveals it caused the asteroid crash by messing up the flight course. Its personality kept switching back and forth during the game, which is why it didn't finish you off sooner. Now it is fully in control, and the game ends with the ship falling in flames.
 
 ## Camera
-- **Side view** for the crash base, Predator Lands, the Tower and the Final World
+- **Side view** for the crash base, Predator Lands and the Tower
 - **Top-down** for the Labyrinth only
 
 ## Worlds
 | # | World | View | Core mechanic | Character |
 |---|-------|------|---------------|-----------|
-| 0 | Crash base on Exxon | Side | Tutorial: wake up, learn controls, meet Cyu | Cyu |
-| 1 | Predator Lands (Little Valley) | Side | Stealth: sneak between safe zones and bushes using limited stamina | None |
-| 2 | Labyrinth World | Top-down | Timed maze: lantern oil holds back the darkness. If the darkness touches you, the level restarts. | Moria (boss, not a fight) |
-| 3 | Tower Ascension | Side | Levers, pulleys and sliding blocks to climb the tower | Caesar (friendly king) |
-| 4 | Final World | Side | One big level that mixes every mechanic | TBD |
+| 0 | Crash site on World 1 | Side | Tutorial: wake up, learn controls, Cyu's instructions | Cyu |
+| 1 | Predator Lands | Side | Stealth: predators smell you if you get too close. Hide in pools of water to mask your scent. | None |
+| 2 | Labyrinth World | Top-down | A living darkness that is afraid of light. Your lamp has limited oil (or battery), so you have to move fast. If the darkness touches you, the level restarts. | Moria (boss, not a fight) |
+| 3 | Tower Ascension | Side | Climb a huge tower to the materials on top. Push blocks onto scales and use pulleys to raise platforms with you on them. | Caesar (friendly king) |
 
 **Between worlds:** Dodge asteroids while flying the rocket.
 
@@ -79,7 +80,7 @@ You wake from cryo sleep after crashing on Exxon, 142 million light years from E
 - **Engine:** Phaser 3 (JavaScript), with pixel art mode on so sprites stay sharp
 - **Platform:** Web browser
 - **Saves:** Browser local storage (Continue and level saves)
-- **Hosting:** A public URL for judges. The repo stays private.
+- **Hosting:** GitHub Pages, at https://avaneesh2012.github.io/A-drift-in-dawn/
 
 ## Team
 | Name | Role |
