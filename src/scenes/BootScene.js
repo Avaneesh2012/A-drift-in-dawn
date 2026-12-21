@@ -21,7 +21,7 @@ class BootScene extends Phaser.Scene {
     this.makeBox('predator', TILE, TILE, COLORS.hotPink, null, COLORS.white);
     this.makeBox('ground', TILE, TILE, COLORS.purple, COLORS.magenta);
     this.makeBox('water', TILE, TILE, COLORS.deepPurple, null);
-    this.makeBox('flag', TILE, TILE * 2, COLORS.salmon, COLORS.peach);
+    this.makeBox('door', TILE, TILE * 2, COLORS.purple, COLORS.salmon);
 
     // Spring: squash, then spring open, then back to resting
     this.anims.create({
@@ -46,6 +46,10 @@ class BootScene extends Phaser.Scene {
     if (eye !== undefined) {
       g.fillStyle(eye, 1);
       g.fillRect(width - 6, 4, 3, 3);
+    }
+    if (key === 'door') {
+      g.fillStyle(COLORS.peach, 1); // door knob
+      g.fillRect(width - 5, height / 2, 2, 2);
     }
     if (key === 'water') {
       g.fillStyle(COLORS.salmon, 1); // a little wave line on top
