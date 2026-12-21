@@ -3,13 +3,14 @@
 
 // Level map. Each character is one 16x16 tile:
 //   .  empty       #  ground      P  player start
-//   ~  water       E  predator    F  finish flag
+//   ~  water       E  predator    D  door (the exit)
 //   C  crate (push it, stand on it)
 //   L  ladder (bottom of the ladder; it reaches up 8 tiles)
 //   J  spring (jump pad)
 // Edit the map to change the level. Keep every row the same length.
 // Water goes in the ground row, so you drop into it. Put pools inside a predator's
 // patrol path: hide underwater, let it walk over you, then go the other way.
+// Predators can jump gaps up to 3 tiles wide. Make a pit 4 wide to stop them following you.
 
 // Add ?test to the end of the game's link so predators can't smell you while testing.
 const TEST_MODE = new URLSearchParams(window.location.search).has('test');
@@ -18,23 +19,26 @@ const TEST_MODE = new URLSearchParams(window.location.search).has('test');
 const HUD_BAR_Y = [8, 19, 30];
 
 const TEST_LEVEL = [
-  '............................................................',
-  '............................................................',
-  '............................................................',
-  '............................................................',
-  '............................................................',
-  '............................................................',
-  '............................................................',
-  '........................................####................',
-  '............................................................',
-  '...............................####.........................',
-  '............................................................',
-  '............................................................',
-  '.........................####...............................',
-  '............................................................',
-  '..P............E....C........L.........J.....E...........F..',
-  '##############~~###################...######~~##############',
-  '###################################...######################',
+  '........................................................................................................................',
+  '........................................................................................................................',
+  '........................................................................................................................',
+  '........................................................................................................................',
+  '........................................................................................................................',
+  '........................................................................................................................',
+  '........................................................................................................................',
+  '........................................................................................................................',
+  '........................................................................................................................',
+  '......................................................###...###.........................................................',
+  '.........................................####...###...............###...................................................',
+  '........................................................................................................................',
+  '................................####........................................................###.........................',
+  '.......................................................................###..............................................',
+  '........................................................................................................................',
+  '.......................###..............................................................###.....###.....................',
+  '....................................................###...###...###...###...............................................',
+  '..P..........E......C.........L.........J.............................................E..............E..............D...',
+  '############~~####################################........................##########~~##################....############',
+  '##################################################........................##############################....############',
 ];
 
 class TestLevelScene extends Phaser.Scene {
@@ -53,7 +57,7 @@ class TestLevelScene extends Phaser.Scene {
 
     this.ground = this.physics.add.staticGroup();
     this.water = this.physics.add.staticGroup();
-    this.flags = this.physics.add.staticGroup();
+    this.doors = this.physics.add.staticGroup();
     this.ladders = this.physics.add.staticGroup();
     this.springs = this.physics.add.staticGroup();
     this.crates = this.physics.add.group();
@@ -70,7 +74,7 @@ class TestLevelScene extends Phaser.Scene {
         if (cell === '#' || cell === '~') this.solidTiles.add(`${c},${r}`); // predators can walk on both
         if (cell === '#') this.ground.create(x, y, 'ground');
         else if (cell === '~') this.water.create(x, y, 'water').setDepth(2).setAlpha(0.85); // drawn in front of the player
-        else if (cell === 'F') this.flags.create(x, y - TILE / 2, 'flag');
+        else if (cell === 'D') this.doors.create(x, y - TILE / 2, 'door');
         else if (cell === 'E') this.predators.push(this.makePredator(x, y));
         else if (cell === 'P') start = { x, y };
         else if (cell === 'C') this.makeCrate(x, y);
@@ -83,7 +87,8 @@ class TestLevelScene extends Phaser.Scene {
     this.player = this.physics.add.sprite(start.x, start.y, 'player').setDepth(1);
     this.player.setCollideWorldBounds(true);
     this.physics.add.collider(this.player, this.ground);
-    this.physics.add.overlap(this.player, this.flags, () => this.endLevel('LEVEL COMPLETE', true));
+    this.physics.add.overlap(this.player, this.doors, () => this.reachDoor());
+    this.physics.resume(); // in case the last run ended paused at the door
 
     // Crates: fall onto the ground, the player can push them and stand on them
     this.physics.add.collider(this.crates, this.ground);
@@ -141,7 +146,7 @@ class TestLevelScene extends Phaser.Scene {
       .setDepth(10);
     // Control hints at the top of the screen, fading out after 8 seconds
     const hints = this.add
-      .text(8, 42, 'Arrows/WASD move   Up/W/Space jump   Hold S sneak   Hold Shift sprint\nDrop into water to hide   Up/Down climb ladders   Push crates   Esc menu', {
+      .text(8, 42, 'Arrows/WASD move   Up/W/Space jump   Hold S sneak   Hold Shift sprint\nHide in water  Climb ladders  Sprint-jump wide pits  Reach the door  Esc menu', {
         ...FONT,
         color: TEXT_COLORS.magenta,
       })
@@ -308,11 +313,15 @@ class TestLevelScene extends Phaser.Scene {
   }
 
   updatePredators() {
+    // Pack alert: while any predator is chasing you, the others smell 1.25x farther.
+    // It ends when every chasing predator has lost you.
+    const packAlerted = this.predators.some((p) => p.chasing);
     this.chased = false;
     // Sneaking lets you get a little closer before they smell you
-    const range = this.sneaking ? SCENT_RANGE_SNEAK : SCENT_RANGE;
+    const baseRange = this.sneaking ? SCENT_RANGE_SNEAK : SCENT_RANGE;
 
     for (const predator of this.predators) {
+      const range = packAlerted && !predator.chasing ? baseRange * ALERT_SCENT_BOOST : baseRange;
       // Fell into a pit: put it back where it started
       if (predator.y > this.worldHeight + TILE * 2) {
         predator.setPosition(predator.startX, predator.startY).setVelocity(0, 0);
@@ -349,10 +358,35 @@ class TestLevelScene extends Phaser.Scene {
     const offset = predator.x - predator.startX;
     if (offset > PREDATOR_PATROL || predator.body.blocked.right) predator.dir = -1;
     else if (offset < -PREDATOR_PATROL || predator.body.blocked.left) predator.dir = 1;
-    // Don't walk into a pit (stepping down off a ledge is fine)
+    // Edges: turn around instead of walking off. If a chase left it away from home,
+    // it jumps a gap it can clear, or steps down off a ledge to get back.
     const onGround = predator.body.blocked.down || predator.body.touching.down;
-    if (onGround && this.groundAhead(predator, predator.dir) === 'pit') predator.dir *= -1;
+    if (onGround) {
+      const ahead = this.groundAhead(predator, predator.dir);
+      const awayFromHome = Math.abs(offset) > PREDATOR_PATROL;
+      const aboveHome = predator.y < predator.startY - TILE / 2;
+      if (ahead !== 'floor') {
+        if (awayFromHome && this.canClearGap(predator, predator.dir)) {
+          predator.setVelocityY(PREDATOR_JUMP_VELOCITY);
+        } else if (!(ahead === 'drop' && aboveHome)) {
+          predator.dir *= -1;
+        }
+      }
+    }
     predator.setVelocityX(predator.dir * PREDATOR_SPEED);
+  }
+
+  // True if there's somewhere to land within a predator's jump (3 tiles past the edge)
+  canClearGap(predator, dir) {
+    const row = Math.floor((predator.body.bottom + 1) / TILE); // the row it's standing on
+    const edge = Math.floor((predator.x + dir * (TILE / 2 + 2)) / TILE); // first empty column
+    for (let i = 1; i <= 3; i++) {
+      const column = edge + dir * i;
+      for (let r = row - 1; r <= row + 2; r++) {
+        if (this.isSolid(column, r) && !this.isSolid(column, r - 1)) return true;
+      }
+    }
+    return false;
   }
 
   // Run at the player, 2x faster than patrolling. Climbs ladders, and jumps over walls and pits
@@ -383,16 +417,30 @@ class TestLevelScene extends Phaser.Scene {
       body.setAllowGravity(true);
       const dir = Math.sign(dx) || predator.dir;
       const moving = Math.abs(dx) > 2;
-      predator.setVelocityX(moving ? dir * speed : 0);
+      let velocityX = moving ? dir * speed : 0;
 
-      // Jumping: only from the ground
+      // Jumping, only from the ground and only when it has to:
       const onGround = body.blocked.down || body.touching.down;
       if (onGround) {
-        const wall = dir > 0 ? body.blocked.right : body.blocked.left;
-        const pit = this.groundAhead(predator, dir) === 'pit';
-        const playerAbove = feetGap < -TILE / 2 && Math.abs(dx) < TILE * 4; // you're up on something close by
-        if (playerAbove || (moving && (wall || pit))) predator.setVelocityY(PREDATOR_JUMP_VELOCITY);
+        let jump = false;
+        if (moving) {
+          const wall = dir > 0 ? body.blocked.right : body.blocked.left;
+          const ahead = this.groundAhead(predator, dir);
+          if (wall) {
+            jump = true; // a step or block in the way
+          } else if (ahead === 'pit' || (ahead === 'drop' && feetGap <= 2)) {
+            // A gap. Jump it if it can land on the other side; at a pit it can't clear, wait at the edge.
+            if (this.canClearGap(predator, dir)) jump = true;
+            else if (ahead === 'pit') velocityX = 0;
+          }
+        }
+        // You're standing on something a little higher and close by (not just jumping in the air)
+        const playerBody = this.player.body;
+        const playerStanding = playerBody.blocked.down || playerBody.touching.down;
+        if (playerStanding && feetGap < -TILE / 2 && feetGap > -TILE * 4 && Math.abs(dx) < TILE * 3) jump = true;
+        if (jump) predator.setVelocityY(PREDATOR_JUMP_VELOCITY);
       }
+      predator.setVelocityX(velocityX);
     }
     predator.dir = Math.sign(dx) || predator.dir;
   }
@@ -421,6 +469,31 @@ class TestLevelScene extends Phaser.Scene {
     else if (this.sneaking) status = 'SNEAKING';
     else if (this.sneakBlocked && coolingDown) status = 'SNEAK COOLDOWN';
     this.statusText.setText(status);
+  }
+
+  // Reached the door: freeze everything and wait for the player to choose what's next
+  reachDoor() {
+    if (this.ended) return;
+    this.ended = true;
+    this.physics.pause();
+    this.predators.forEach((p) => p.alert.setVisible(false));
+    this.statusText.setText('');
+
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    this.add.rectangle(cx, cy, GAME_WIDTH, GAME_HEIGHT, COLORS.night, 0.8).setScrollFactor(0).setDepth(30);
+    this.add
+      .text(cx, cy - 16, 'LEVEL COMPLETE', { ...FONT, fontSize: '20px', color: TEXT_COLORS.peach })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(31);
+    this.add
+      .text(cx, cy + 14, 'Enter: menu      R: play again', { ...FONT, color: TEXT_COLORS.salmon })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(31);
+    this.input.keyboard.once('keydown-ENTER', () => this.scene.start('Menu'));
+    this.input.keyboard.once('keydown-R', () => this.scene.restart());
   }
 
   // Shows a message, then restarts the level (caught or fell) or goes to the menu (won)
