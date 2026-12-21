@@ -59,6 +59,7 @@ class TestLevelScene extends Phaser.Scene {
     this.crates = this.physics.add.group();
     this.predatorGroup = this.physics.add.group();
     this.predators = [];
+    this.solidTiles = new Set(); // "column,row" of every tile a predator can stand on, so they can see pits
     let start = { x: TILE * 2, y: TILE * 10 };
 
     // Build the level from the map
@@ -66,6 +67,7 @@ class TestLevelScene extends Phaser.Scene {
       [...row].forEach((cell, c) => {
         const x = c * TILE + TILE / 2;
         const y = r * TILE + TILE / 2;
+        if (cell === '#' || cell === '~') this.solidTiles.add(`${c},${r}`); // predators can walk on both
         if (cell === '#') this.ground.create(x, y, 'ground');
         else if (cell === '~') this.water.create(x, y, 'water').setDepth(2).setAlpha(0.85); // drawn in front of the player
         else if (cell === 'F') this.flags.create(x, y - TILE / 2, 'flag');
@@ -124,7 +126,6 @@ class TestLevelScene extends Phaser.Scene {
     this.ended = false;
 
     // Drawing layers
-    this.scentRings = this.add.graphics().setDepth(0);
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(10);
     // Meters in the top-left corner: stamina, sneak, oxygen
     ['STAMINA', 'SNEAK', 'OXYGEN'].forEach((label, i) => {
@@ -186,7 +187,30 @@ class TestLevelScene extends Phaser.Scene {
     predator.dir = 1; // 1 = facing right, -1 = facing left
     predator.chasing = false;
     predator.climbing = false;
+    // "!" above its head while it's chasing you
+    predator.alert = this.add
+      .text(x, y - TILE, '!', { ...FONT, fontSize: '12px', color: TEXT_COLORS.hotPink })
+      .setOrigin(0.5, 1)
+      .setDepth(3)
+      .setVisible(false);
     return predator;
+  }
+
+  // True if a predator could stand on this map tile (ground or water)
+  isSolid(column, row) {
+    return this.solidTiles.has(`${column},${row}`);
+  }
+
+  // Looks at the tile just ahead of the predator's feet.
+  // Returns 'floor' (keep walking), 'drop' (a ledge with ground somewhere below) or 'pit' (nothing below)
+  groundAhead(predator, dir) {
+    const column = Math.floor((predator.x + dir * (TILE / 2 + 2)) / TILE);
+    const row = Math.floor((predator.body.bottom + 1) / TILE);
+    if (this.isSolid(column, row)) return 'floor';
+    for (let r = row + 1; r < TEST_LEVEL.length; r++) {
+      if (this.isSolid(column, r)) return 'drop';
+    }
+    return 'pit';
   }
 
   update(time, delta) {
@@ -284,7 +308,6 @@ class TestLevelScene extends Phaser.Scene {
   }
 
   updatePredators() {
-    this.scentRings.clear();
     this.chased = false;
     // Sneaking lets you get a little closer before they smell you
     const range = this.sneaking ? SCENT_RANGE_SNEAK : SCENT_RANGE;
@@ -309,9 +332,7 @@ class TestLevelScene extends Phaser.Scene {
       if (predator.body.velocity.x !== 0) predator.setFlipX(predator.body.velocity.x < 0);
       if (predator.chasing) this.chased = true;
 
-      // Scent ring: faint while patrolling, bright while chasing
-      this.scentRings.lineStyle(1, predator.chasing ? COLORS.hotPink : COLORS.salmon, predator.chasing ? 0.9 : 0.35);
-      this.scentRings.strokeCircle(predator.x, predator.y, range);
+      predator.alert.setPosition(predator.x, predator.body.top - 1).setVisible(predator.chasing);
 
       // Caught: it touched you while you weren't hidden
       if (!this.hidden && !TEST_MODE && this.physics.overlap(this.player, predator)) {
@@ -328,21 +349,26 @@ class TestLevelScene extends Phaser.Scene {
     const offset = predator.x - predator.startX;
     if (offset > PREDATOR_PATROL || predator.body.blocked.right) predator.dir = -1;
     else if (offset < -PREDATOR_PATROL || predator.body.blocked.left) predator.dir = 1;
+    // Don't walk into a pit (stepping down off a ledge is fine)
+    const onGround = predator.body.blocked.down || predator.body.touching.down;
+    if (onGround && this.groundAhead(predator, predator.dir) === 'pit') predator.dir *= -1;
     predator.setVelocityX(predator.dir * PREDATOR_SPEED);
   }
 
-  // Run at the player, 1.5x faster than patrolling. Climbs ladders to follow you up.
+  // Run at the player, 2x faster than patrolling. Climbs ladders, and jumps over walls and pits
+  // and up toward the player.
   chase(predator) {
     const body = predator.body;
     const speed = PREDATOR_SPEED * CHASE_SPEED_MULTIPLIER;
     const dx = this.player.x - predator.x;
-    const dy = this.player.y - predator.y; // negative means the player is higher up
+    // Compare feet, so it climbs until it's level with the floor the player is standing on
+    const feetGap = this.player.body.bottom - body.bottom; // negative means the player is higher up
     let ladder = null;
     this.physics.overlap(predator, this.ladders, (p, touched) => (ladder = touched));
     const atTop = ladder && body.bottom <= ladder.body.top + 2;
 
-    const climbUp = ladder && dy < -TILE / 2 && !atTop;
-    const climbDown = ladder && predator.climbing && dy > TILE / 2 && Math.abs(dx) < TILE;
+    const climbUp = ladder && feetGap < -2 && !atTop;
+    const climbDown = ladder && predator.climbing && feetGap > 2 && Math.abs(dx) < TILE;
     if (climbUp || climbDown) {
       predator.climbing = true;
       body.setAllowGravity(false);
@@ -355,7 +381,18 @@ class TestLevelScene extends Phaser.Scene {
     } else {
       predator.climbing = false;
       body.setAllowGravity(true);
-      predator.setVelocityX(Math.abs(dx) > 2 ? Math.sign(dx) * speed : 0);
+      const dir = Math.sign(dx) || predator.dir;
+      const moving = Math.abs(dx) > 2;
+      predator.setVelocityX(moving ? dir * speed : 0);
+
+      // Jumping: only from the ground
+      const onGround = body.blocked.down || body.touching.down;
+      if (onGround) {
+        const wall = dir > 0 ? body.blocked.right : body.blocked.left;
+        const pit = this.groundAhead(predator, dir) === 'pit';
+        const playerAbove = feetGap < -TILE / 2 && Math.abs(dx) < TILE * 4; // you're up on something close by
+        if (playerAbove || (moving && (wall || pit))) predator.setVelocityY(PREDATOR_JUMP_VELOCITY);
+      }
     }
     predator.dir = Math.sign(dx) || predator.dir;
   }
