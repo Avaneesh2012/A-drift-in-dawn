@@ -65,4 +65,5 @@ const SCENT_RANGE = 40; // they smell you and start chasing if you get this clos
 const SCENT_RANGE_SNEAK = 28; // sneaking lets you get closer
 const CHASE_SPEED_MULTIPLIER = 2; // chasing predators move 2x faster than when patrolling
 const PREDATOR_JUMP_VELOCITY = -280; // a bit higher than the player's jump, enough to clear a 3-tile pit
+const ALERT_SCENT_BOOST = 1.25; // while one predator chases you, the others smell 1.25x farther
 const CHASE_LOSE_RANGE = 120; // they give up if you get this far away (or hide underwater)
