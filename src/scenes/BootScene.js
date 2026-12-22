@@ -28,6 +28,8 @@ class BootScene extends Phaser.Scene {
     this.makeBox('ground', TILE, TILE, COLORS.purple, COLORS.magenta);
     this.makeBox('water', TILE, TILE, COLORS.deepPurple, null);
     this.makeBox('door', TILE, TILE * 2, COLORS.purple, COLORS.salmon);
+    this.makeBox('crumble', TILE, TILE, COLORS.purple, COLORS.salmon);
+    this.makeThorns();
 
     // Spring: squash, then spring open, then back to resting
     this.anims.create({
@@ -65,6 +67,13 @@ class BootScene extends Phaser.Scene {
       g.fillStyle(COLORS.peach, 1); // door knob
       g.fillRect(width - 5, height / 2, 2, 2);
     }
+    if (key === 'crumble') {
+      g.fillStyle(COLORS.night, 1); // cracks
+      g.fillRect(4, 2, 1, 5);
+      g.fillRect(5, 6, 3, 1);
+      g.fillRect(10, 8, 1, 6);
+      g.fillRect(8, 11, 2, 1);
+    }
     if (key === 'water') {
       g.fillStyle(COLORS.salmon, 1); // a little wave line on top
       g.fillRect(0, 0, width, 1);
@@ -72,6 +81,21 @@ class BootScene extends Phaser.Scene {
       g.fillRect(10, 6, 3, 1);
     }
     g.generateTexture(key, width, height);
+    g.destroy();
+  }
+
+  // Thorns: three pink spikes with pale tips
+  makeThorns() {
+    const g = this.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(COLORS.magenta, 1);
+    g.fillTriangle(0, 16, 2.5, 8, 5, 16);
+    g.fillTriangle(5, 16, 8, 6, 11, 16);
+    g.fillTriangle(11, 16, 13.5, 8, 16, 16);
+    g.fillStyle(COLORS.peach, 1);
+    g.fillRect(2, 8, 1, 2);
+    g.fillRect(7, 6, 2, 2);
+    g.fillRect(13, 8, 1, 2);
+    g.generateTexture('thorns', TILE, TILE);
     g.destroy();
   }
 }
