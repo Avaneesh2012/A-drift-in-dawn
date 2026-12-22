@@ -42,8 +42,9 @@ const JUMP_BUFFER_MS = 120; // a jump pressed this soon before landing still cou
 const CLIMB_SPEED = 60; // on ladders
 const SPRING_VELOCITY = -420; // springs launch about 9 tiles high
 const ELEVATOR_SPEED = 40; // px per second
-const ELEVATOR_RISE_TILES = 7; // how far up it goes
+const ELEVATOR_RISE_TILES = 7; // how far up it goes if the map has no ^ marker above it
 const ELEVATOR_RETURN_MS = 2000; // left at the top this long with nobody on it, it comes back down
+const ELEVATOR_SCALE = 1; // the elevator art is shown at full size (4 tiles wide)
 const ART_SCALE = 0.5; // the designers' art is drawn at 2x, so show it at half size
 
 // Stamina (used for sprinting)
@@ -64,9 +65,13 @@ const OXYGEN_REFILL_RATE = 3; // refills 3x faster than it drains once you're ou
 // Predators
 const PREDATOR_SPEED = 30;
 const PREDATOR_PATROL = 64; // how far they walk each way from their start
-const SCENT_RANGE = 40; // they smell you and start chasing if you get this close (pixels)
-const SCENT_RANGE_SNEAK = 28; // sneaking lets you get closer
+const SCENT_RANGE = 80; // they smell you if you get this close (pixels), unless ground is in the way
+const SCENT_RANGE_SNEAK = 40; // sneaking halves it
+const VISION_RANGE = 128; // they see you this far ahead (8 tiles), unless ground or a crate blocks the view
+const VISION_RANGE_SNEAK = 80; // sneaking: 5 tiles
+const VISION_HALF_ANGLE = 30; // degrees above and below where they're facing
+const SHOW_VISION_CONES = true; // draw what each predator can see
+const LOSE_TRACK_MS = 2500; // a chasing predator gives up after this long without seeing or smelling you
 const CHASE_SPEED_MULTIPLIER = 2; // chasing predators move 2x faster than when patrolling
 const PREDATOR_JUMP_VELOCITY = -280; // a bit higher than the player's jump, enough to clear a 3-tile pit
-const ALERT_SCENT_BOOST = 1.25; // while one predator chases you, the others smell 1.25x farther
-const CHASE_LOSE_RANGE = 120; // they give up if you get this far away (or hide underwater)
+const ALERT_SCENT_BOOST = 1.25; // while one predator chases you, the others see and smell 1.25x farther
