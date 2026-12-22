@@ -474,13 +474,22 @@ class TestLevelScene extends Phaser.Scene {
     let ladder = null;
     this.physics.overlap(this.player, this.ladders, (player, touched) => (ladder = touched));
     if (!ladder) this.climbing = false;
-    else if (up || (downHeld && !onGround)) this.climbing = true;
+    else if ((up || (downHeld && !onGround)) && time - (this.leftLadderAt || -Infinity) > 300) this.climbing = true;
     body.setAllowGravity(!this.climbing);
     if (this.climbing) {
       this.player.setVelocityY(up ? -CLIMB_SPEED : downHeld ? CLIMB_SPEED : 0);
       if (up && body.bottom <= ladder.body.top + 2) this.player.setVelocityY(0); // stop at the top, then walk off
       if (!left && !right) this.player.x = ladder.x; // stay centered so you don't snag on nearby platforms
       this.jumpPressedAt = -Infinity; // Up climbs instead of jumping
+      // At the top, stepping left or right gets off the ladder: lift your feet just above the top
+      // so you walk onto the platform instead of bumping into its side
+      if ((left || right) && body.bottom <= ladder.body.top + 4) {
+        body.reset(this.player.x, this.player.y - (body.bottom - ladder.body.top) - 1);
+        this.player.setVelocityX(velocityX);
+        this.climbing = false;
+        body.setAllowGravity(true);
+        this.leftLadderAt = time; // don't grab the ladder again straight away
+      }
     }
 
     if (jumpPressed && onGround && !downHeld) {
