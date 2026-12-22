@@ -8,6 +8,7 @@
 //   L  ladder (bottom of the ladder; it reaches up 8 tiles)
 //   J  spring (jump pad)
 //   V  elevator (on the floor; it rides up ELEVATOR_RISE_TILES tiles. Leave the 2 floor tiles under it empty)
+//      Chasing predators ride elevators too.
 // Edit the map to change the level. Keep every row the same length.
 // Water goes in the ground row, so you drop into it. Put pools inside a predator's
 // patrol path: hide underwater, let it walk over you, then go the other way.
@@ -37,7 +38,7 @@ const TEST_LEVEL = [
   '........................................................................................................................',
   '.......................###..............................................................###.....###.....................',
   '....................................................###...###...###...###...............................................',
-  '..P..........E......C.........L.........J.............................................E..............E.......V..........',
+  '..P..........E......C.........L.........J.............................................E..............E.......V.......E..',
   '############~~####################################........................##########~~##################....#..#########',
   '##################################################........................##############################....############',
 ];
@@ -106,7 +107,9 @@ class TestLevelScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.elevators, (player, car) => {
       if (player.body.bottom <= car.body.top + 3) car.riddenAt = this.time.now;
     });
-    this.physics.add.collider(this.predatorGroup, this.elevators);
+    this.physics.add.collider(this.predatorGroup, this.elevators, (predator, car) => {
+      if (predator.body.bottom <= car.body.top + 3) car.riddenAt = this.time.now;
+    });
 
     // Springs: landing on one launches you up
     this.physics.add.overlap(this.player, this.springs, (player, spring) => this.bounce(spring));
@@ -197,6 +200,8 @@ class TestLevelScene extends Phaser.Scene {
     car.body.setSize(41, 4).setOffset(24, PLANK_TOP); // only the plank is solid, not the gear
     car.bottomY = floorY - PLANK_TOP * ART_SCALE;
     car.topY = car.bottomY - ELEVATOR_RISE_TILES * TILE;
+    car.bottomLevel = floorY; // where the plank is at each end, so predators know which floor it serves
+    car.topLevel = floorY - ELEVATOR_RISE_TILES * TILE;
     car.body.reset(left, car.bottomY);
     car.atTop = false;
     car.moving = 0; // -1 going up, 1 going down, 0 stopped
@@ -268,6 +273,7 @@ class TestLevelScene extends Phaser.Scene {
     predator.dir = 1; // 1 = facing right, -1 = facing left
     predator.chasing = false;
     predator.climbing = false;
+    predator.usingElevator = false; // waiting for or riding an elevator while chasing
     // "!" above its head while it's chasing you
     predator.alert = this.add
       .text(x, y - TILE, '!', { ...FONT, fontSize: '12px', color: TEXT_COLORS.hotPink })
@@ -409,7 +415,7 @@ class TestLevelScene extends Phaser.Scene {
       const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, predator.x, predator.y);
       if (!predator.chasing && !this.hidden && !TEST_MODE && distance < range) {
         predator.chasing = true;
-      } else if (predator.chasing && (this.hidden || distance > CHASE_LOSE_RANGE)) {
+      } else if (predator.chasing && (this.hidden || (distance > CHASE_LOSE_RANGE && !predator.usingElevator))) {
         predator.chasing = false;
       }
 
@@ -431,6 +437,7 @@ class TestLevelScene extends Phaser.Scene {
   // Walk back and forth around the starting spot (and head back there after a chase)
   patrol(predator) {
     predator.climbing = false;
+    predator.usingElevator = false;
     predator.body.setAllowGravity(true);
     const offset = predator.x - predator.startX;
     if (offset > PREDATOR_PATROL || predator.body.blocked.right) predator.dir = -1;
@@ -474,6 +481,12 @@ class TestLevelScene extends Phaser.Scene {
     const dx = this.player.x - predator.x;
     // Compare feet, so it climbs until it's level with the floor the player is standing on
     const feetGap = this.player.body.bottom - body.bottom; // negative means the player is higher up
+    if (this.useElevator(predator, feetGap, speed)) {
+      predator.climbing = false;
+      body.setAllowGravity(true);
+      predator.dir = Math.sign(dx) || predator.dir;
+      return;
+    }
     let ladder = null;
     this.physics.overlap(predator, this.ladders, (p, touched) => (ladder = touched));
     const atTop = ladder && body.bottom <= ladder.body.top + 2;
@@ -520,6 +533,61 @@ class TestLevelScene extends Phaser.Scene {
       predator.setVelocityX(velocityX);
     }
     predator.dir = Math.sign(dx) || predator.dir;
+  }
+
+  // The elevator closest to a predator (within 6 tiles, between its two floors), or null
+  nearestElevator(predator) {
+    let best = null;
+    let bestDistance = TILE * 6;
+    for (const car of this.elevators.getChildren()) {
+      const distance = Math.abs(predator.x - car.body.center.x);
+      const between = predator.body.bottom >= car.topLevel - 4 && predator.body.bottom <= car.bottomLevel + 4;
+      if (between && distance < bestDistance) {
+        best = car;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+
+  // Chasing predators use elevators: if you're up (or down) and the elevator goes there,
+  // it walks onto the car and rides it. If the car is at the other end, it waits beside the shaft.
+  // Returns true while it's busy with the elevator.
+  useElevator(predator, feetGap, speed) {
+    predator.usingElevator = false;
+    const car = this.nearestElevator(predator);
+    if (!car) return false;
+    const body = predator.body;
+    const plank = car.body;
+    const walkTo = (x) => {
+      const dx = x - predator.x;
+      predator.setVelocityX(Math.abs(dx) > 2 ? Math.sign(dx) * speed : 0);
+    };
+
+    // Riding: move to the middle of the plank and hold on until it stops
+    const onCar = Math.abs(body.bottom - plank.top) < 3 && body.right > plank.left && body.left < plank.right;
+    if (onCar && car.moving !== 0) {
+      predator.usingElevator = true;
+      walkTo(plank.center.x);
+      return true;
+    }
+
+    const atBottom = Math.abs(body.bottom - car.bottomLevel) < 4;
+    const atTop = Math.abs(body.bottom - car.topLevel) < 4;
+    const wantUp = feetGap < -TILE && atBottom;
+    const wantDown = feetGap > TILE && atTop;
+    if (!wantUp && !wantDown) return false;
+
+    predator.usingElevator = true;
+    const carIsHere = car.moving === 0 && car.atTop === atTop;
+    if (carIsHere) {
+      walkTo(plank.center.x); // step on; standing on it starts it
+    } else {
+      // Wait on the floor next to the shaft, not over the hole
+      const fromRight = predator.x > plank.center.x;
+      walkTo(fromRight ? car.x + car.displayWidth + TILE / 2 + 2 : car.x - TILE / 2 - 2);
+    }
+    return true;
   }
 
   drawBar(y, fraction, fillColor) {
