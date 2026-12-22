@@ -1,4 +1,4 @@
-// Main menu: Start, Continue, Controls.
+// Main menu: Start, Tutorial, Continue, Controls.
 // Use the arrow keys (or W/S) and Enter, or click with the mouse.
 class MenuScene extends Phaser.Scene {
   constructor() {
@@ -14,9 +14,10 @@ class MenuScene extends Phaser.Scene {
     // image: a designer's button sprite (otherwise the label is shown as text)
     // action: null means the button is not working yet
     this.options = [
-      { label: 'Start', image: 'start-button', y: 140, action: () => this.scene.start('TestLevel') },
-      { label: 'Continue', y: 170, action: null }, // Retesh: connect this to the save system
-      { label: 'Controls', y: 192, action: () => this.scene.start('Controls') },
+      { label: 'Start', image: 'start-button', y: 136, action: () => this.scene.start('TestLevel') },
+      { label: 'Tutorial', y: 164, action: () => this.scene.start('Tutorial') },
+      { label: 'Continue', y: 186, action: null }, // Retesh: connect this to the save system
+      { label: 'Controls', y: 208, action: () => this.scene.start('Controls') },
     ];
 
     this.items = this.options.map((option, i) => {
