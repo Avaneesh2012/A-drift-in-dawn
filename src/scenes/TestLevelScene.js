@@ -472,7 +472,7 @@ class TestLevelScene extends Phaser.Scene {
     // Ladders: hold Up or Down while touching one to climb
     const up = k.UP.isDown || k.W.isDown;
     let ladder = null;
-    this.physics.overlap(this.player, this.ladders, (player, touched) => (ladder = touched));
+    for (const l of this.ladders.getChildren()) { const b = l.body; if (body.right > b.left && body.left < b.right && body.bottom >= b.top - 2 && body.top < b.bottom) ladder = l; } // right at the top still counts, so letting go of Up there keeps you at the top
     if (!ladder) this.climbing = false;
     else if ((up || (downHeld && !onGround)) && time - (this.leftLadderAt || -Infinity) > 300) this.climbing = true;
     body.setAllowGravity(!this.climbing);
