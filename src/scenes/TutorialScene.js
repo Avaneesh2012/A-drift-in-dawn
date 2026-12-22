@@ -1,0 +1,152 @@
+// Tutorial: a short level that teaches the controls and tricks one at a time.
+// It plays like the test level (same rules), but you go back to the last tip instead of
+// restarting, and its predators stay close to home.
+// Map legend: see TestLevelScene.js.
+
+const TUTORIAL_LEVEL = [
+  '..................................................................................................................................................................',
+  '..................................................................................................................................................................',
+  '..................................................................................................................................................................',
+  '..................................................................................................................................................................',
+  '.......................................########...................................................................................................................',
+  '.............................................##.......########..............^...########..........................................................................',
+  '.............................................##.............##........................##..........................................................................',
+  '.............................................##.............##........................##..........................................................................',
+  '.............................................##.............##........##..............##..........................................................................',
+  '.............................................##.............##........##..............##..........................................................................',
+  '................#............................##.............##........##..............##............C.............................................................',
+  '..P.........#...#.....................L......##.....J.......##....C...##....V.........##.......C....C.......S................TT.....................E........D....',
+  '#####################...####.....###########################################....########################.###############.#########XXXXXX#####~~###################',
+  '#####################...####.....#######################################################################.................#########......##########################',
+  '#####################...####.....#######################################################################................L#########......##########################',
+  '#####################...####.....#################################################################################################......##########################',
+  '#####################...####.....#################################################################################################......##########################',
+  '#####################...####.....#################################################################################################......##########################',
+];
+
+// Each tip shows once the player reaches its column. If you get caught, hurt or fall,
+// you go back to the checkpoint [column, row] of the last tip you reached.
+const TUTORIAL_TIPS = [
+  { column: 0, checkpoint: [2, 11], text: 'Move with the Arrow keys or A / D' },
+  { column: 8, checkpoint: [8, 11], text: 'Jump with Up, W or Space' },
+  { column: 18, checkpoint: [18, 11], text: 'Jump over the gaps. For the long one, hold Shift to sprint, then jump' },
+  { column: 34, checkpoint: [34, 11], text: 'Hold Up on the ladder to climb it. Walk off at the top' },
+  { column: 48, checkpoint: [48, 11], text: 'Land on the spring to bounce up high' },
+  { column: 63, checkpoint: [63, 11], text: 'Walk into the crate to push it to the wall. Stand on it to climb over' },
+  { column: 73, checkpoint: [73, 11], text: 'Step onto the elevator to ride it. Stand next to one to call it' },
+  { column: 89, checkpoint: [89, 11], text: 'The pink cone is what a predator can see. Crates block its view: hide behind them' },
+  { column: 97, checkpoint: [97, 11], text: 'Up close they smell you. Hold Down or S to sneak: they see and smell less. When it looks away, sneak to the hole' },
+  { column: 104, checkpoint: [106, 14], text: 'Ground blocks sight and smell. Climb out at the end of the tunnel' },
+  { column: 122, checkpoint: [122, 11], text: 'Thorns hurt! Jump over them' },
+  { column: 128, checkpoint: [128, 11], text: 'Cracked blocks crumble soon after you stand on them. Keep moving!' },
+  { column: 137, checkpoint: [137, 11], text: "Drop into the water to hide: predators can't see or smell you there. Watch your OXYGEN bar" },
+  { column: 153, checkpoint: null, text: 'Reach the door to finish!' },
+];
+
+class TutorialScene extends TestLevelScene {
+  constructor() {
+    super('Tutorial');
+  }
+
+  levelRows() {
+    return TUTORIAL_LEVEL;
+  }
+
+  predatorOptions() {
+    return { homeRange: 3, turnMs: 3000 }; // stay near home, turn a bit slower
+  }
+
+  create() {
+    super.create();
+    this.safeColumns = 0;
+    this.respawning = false;
+    this.tipIndex = -1;
+    this.checkpoint = { x: this.player.x, y: this.player.y };
+
+    // The tip box under the meters
+    this.add
+      .rectangle(GAME_WIDTH / 2, 58, GAME_WIDTH - 40, 30, COLORS.night, 0.85)
+      .setStrokeStyle(1, COLORS.magenta)
+      .setScrollFactor(0)
+      .setDepth(10);
+    this.tipText = this.add
+      .text(GAME_WIDTH / 2, 58, '', { ...FONT, color: TEXT_COLORS.peach, align: 'center', wordWrap: { width: GAME_WIDTH - 56 } })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(11);
+    this.add
+      .text(GAME_WIDTH - 8, GAME_HEIGHT - 4, 'TUTORIAL   Esc: leave', { ...FONT, color: TEXT_COLORS.magenta })
+      .setOrigin(1, 1)
+      .setScrollFactor(0)
+      .setDepth(10);
+  }
+
+  update(time, delta) {
+    super.update(time, delta);
+    if (this.ended) return;
+    // Show the next tip once you reach it (tips only move forward)
+    const column = Math.floor(this.player.x / TILE);
+    let index = 0;
+    TUTORIAL_TIPS.forEach((tip, i) => {
+      if (column >= tip.column) index = i;
+    });
+    if (index > this.tipIndex) {
+      this.tipIndex = index;
+      const tip = TUTORIAL_TIPS[index];
+      this.tipText.setText(tip.text).setAlpha(0);
+      this.tweens.add({ targets: this.tipText, alpha: 1, duration: 300 });
+      if (tip.checkpoint) {
+        const [c, r] = tip.checkpoint;
+        this.checkpoint = { x: c * TILE + TILE / 2, y: r * TILE + TILE / 2 };
+      }
+    }
+  }
+
+  // Caught, hurt, fell or drowned: go back to the last checkpoint instead of restarting
+  endLevel(message) {
+    if (this.respawning || this.ended) return;
+    this.respawning = true;
+    this.cameras.main.shake(200, 0.008);
+    const note = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, message + '\nTry again', {
+        ...FONT,
+        fontSize: '16px',
+        color: TEXT_COLORS.hotPink,
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(20);
+    this.player.body.reset(this.checkpoint.x, this.checkpoint.y);
+    this.oxygen = OXYGEN_MAX_SECONDS;
+    this.stamina = STAMINA_MAX;
+    this.predators.forEach((p) => this.resetPredator(p));
+    this.crates.getChildren().forEach((crate) => crate.body.reset(crate.startX, crate.startY));
+    this.time.delayedCall(1200, () => {
+      note.destroy();
+      this.respawning = false;
+    });
+  }
+
+  reachDoor() {
+    if (this.ended) return;
+    this.ended = true;
+    this.physics.pause();
+    this.predators.forEach((p) => p.alert.setVisible(false));
+    this.statusText.setText('');
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    this.add.rectangle(cx, cy, GAME_WIDTH, GAME_HEIGHT, COLORS.night, 0.85).setScrollFactor(0).setDepth(30);
+    this.add
+      .text(cx, cy - 16, 'TUTORIAL COMPLETE', { ...FONT, fontSize: '20px', color: TEXT_COLORS.peach })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(31);
+    this.add
+      .text(cx, cy + 14, 'Enter: play the level      Esc: menu', { ...FONT, color: TEXT_COLORS.salmon })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(31);
+    this.input.keyboard.once('keydown-ENTER', () => this.scene.start('TestLevel'));
+  }
+}
