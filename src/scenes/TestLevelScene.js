@@ -7,6 +7,7 @@
 //   C  crate (push it, stand on it)
 //   L  ladder (bottom of the ladder; it reaches up 8 tiles)
 //   J  spring (jump pad)
+//   V  elevator (on the floor; it rides up ELEVATOR_RISE_TILES tiles. Leave the 2 floor tiles under it empty)
 // Edit the map to change the level. Keep every row the same length.
 // Water goes in the ground row, so you drop into it. Put pools inside a predator's
 // patrol path: hide underwater, let it walk over you, then go the other way.
@@ -29,15 +30,15 @@ const TEST_LEVEL = [
   '........................................................................................................................',
   '........................................................................................................................',
   '......................................................###...###.........................................................',
-  '.........................................####...###...............###...................................................',
-  '........................................................................................................................',
+  '.........................................####...###...............###.............................................D.....',
+  '...............................................................................................................######...',
   '................................####........................................................###.........................',
   '.......................................................................###..............................................',
   '........................................................................................................................',
   '.......................###..............................................................###.....###.....................',
   '....................................................###...###...###...###...............................................',
-  '..P..........E......C.........L.........J.............................................E..............E..............D...',
-  '############~~####################################........................##########~~##################....############',
+  '..P..........E......C.........L.........J.............................................E..............E.......V..........',
+  '############~~####################################........................##########~~##################....#..#########',
   '##################################################........................##############################....############',
 ];
 
@@ -60,6 +61,7 @@ class TestLevelScene extends Phaser.Scene {
     this.doors = this.physics.add.staticGroup();
     this.ladders = this.physics.add.staticGroup();
     this.springs = this.physics.add.staticGroup();
+    this.elevators = this.physics.add.group({ allowGravity: false, immovable: true });
     this.crates = this.physics.add.group();
     this.predatorGroup = this.physics.add.group();
     this.predators = [];
@@ -80,6 +82,7 @@ class TestLevelScene extends Phaser.Scene {
         else if (cell === 'C') this.makeCrate(x, y);
         else if (cell === 'L') this.makeLadder(x, y);
         else if (cell === 'J') this.makeSpring(x, y);
+        else if (cell === 'V') this.makeElevator(c * TILE, (r + 1) * TILE);
       });
     });
 
@@ -98,6 +101,12 @@ class TestLevelScene extends Phaser.Scene {
     // Predators walk on the ground and on top of the water (right over a hiding player)
     this.physics.add.collider(this.predatorGroup, this.ground);
     this.physics.add.collider(this.predatorGroup, this.water);
+
+    // Elevators: stand on one to ride it
+    this.physics.add.collider(this.player, this.elevators, (player, car) => {
+      if (player.body.bottom <= car.body.top + 3) car.riddenAt = this.time.now;
+    });
+    this.physics.add.collider(this.predatorGroup, this.elevators);
 
     // Springs: landing on one launches you up
     this.physics.add.overlap(this.player, this.springs, (player, spring) => this.bounce(spring));
@@ -176,6 +185,73 @@ class TestLevelScene extends Phaser.Scene {
     spring.refreshBody();
   }
 
+  // Elevator car with a pulley at the top of its shaft and a cable between them.
+  // left = the tile's left edge, floorY = the top of the floor it sits on.
+  // The car's plank (where you stand) lines up with the floor at the bottom
+  // and with the platform ELEVATOR_RISE_TILES tiles up at the top.
+  makeElevator(left, floorY) {
+    const PLANK_TOP = 13; // rows of art above the plank (the gear sticks up over it)
+    const car = this.elevators.create(left, 0, 'elevator', 0).setOrigin(0, 0).setScale(ART_SCALE).setDepth(1);
+    car.body.setAllowGravity(false);
+    car.setImmovable(true);
+    car.body.setSize(41, 4).setOffset(24, PLANK_TOP); // only the plank is solid, not the gear
+    car.bottomY = floorY - PLANK_TOP * ART_SCALE;
+    car.topY = car.bottomY - ELEVATOR_RISE_TILES * TILE;
+    car.body.reset(left, car.bottomY);
+    car.atTop = false;
+    car.moving = 0; // -1 going up, 1 going down, 0 stopped
+    car.riddenAt = -Infinity;
+    car.waitForStepOff = false; // just arrived with you on it: wait until you step off before moving again
+
+    const gearX = left + 12 * ART_SCALE; // the cable hangs from the gear
+    car.pulley = this.add
+      .image(gearX - 13 * ART_SCALE, car.topY - 12, 'elevator-top')
+      .setOrigin(0, 1)
+      .setScale(ART_SCALE)
+      .setDepth(1);
+    car.cable = this.add.image(gearX, car.pulley.y, 'elevator-cable').setOrigin(0.5, 0).setScale(ART_SCALE).setDepth(0);
+    this.updateCable(car);
+  }
+
+  updateCable(car) {
+    car.cable.displayHeight = Math.max(1, car.y - car.cable.y + 1);
+  }
+
+  // Step on: it takes you to the other end. Step off at the top: it comes back down after a moment.
+  updateElevators(time) {
+    for (const car of this.elevators.getChildren()) {
+      const riding = time - car.riddenAt < 150;
+      if (!riding) car.waitForStepOff = false;
+
+      if (car.moving === 0) {
+        if (riding && !car.waitForStepOff) car.moving = car.atTop ? 1 : -1;
+        else if (!riding && car.atTop && time - car.riddenAt > ELEVATOR_RETURN_MS) car.moving = 1;
+      }
+
+      if (car.moving !== 0) {
+        const target = car.moving < 0 ? car.topY : car.bottomY;
+        const arrived = car.moving < 0 ? car.y <= target : car.y >= target;
+        if (arrived) {
+          car.body.reset(car.x, target);
+          car.atTop = car.moving < 0;
+          car.moving = 0;
+          car.waitForStepOff = riding;
+        } else {
+          car.setVelocityY(car.moving * ELEVATOR_SPEED);
+        }
+      }
+
+      // The gear turns while it moves and freezes when it stops
+      if (car.moving !== 0) {
+        car.anims.play('elevator-move', true);
+      } else if (car.anims.isPlaying) {
+        car.anims.stop();
+        car.setFrame(0);
+      }
+      this.updateCable(car);
+    }
+  }
+
   bounce(spring) {
     const body = this.player.body;
     const landingOnTop = body.velocity.y >= 0 && body.bottom <= spring.body.top + 8;
@@ -222,6 +298,7 @@ class TestLevelScene extends Phaser.Scene {
     if (this.ended) return;
     const seconds = delta / 1000;
 
+    this.updateElevators(time);
     this.movePlayer(time, seconds);
     if (this.ended) return; // drowned
     this.updatePredators();
