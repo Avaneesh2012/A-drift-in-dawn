@@ -64,7 +64,6 @@ const OXYGEN_REFILL_RATE = 3; // refills 3x faster than it drains once you're ou
 
 // Predators
 const PREDATOR_SPEED = 30;
-const PREDATOR_PATROL = 64; // how far they walk each way from their start
 const SCENT_RANGE = 80; // they smell you if you get this close (pixels), unless ground is in the way
 const SCENT_RANGE_SNEAK = 40; // sneaking halves it
 const VISION_RANGE = 128; // they see you this far ahead (8 tiles), unless ground or a crate blocks the view
@@ -74,4 +73,12 @@ const SHOW_VISION_CONES = true; // draw what each predator can see
 const LOSE_TRACK_MS = 2500; // a chasing predator gives up after this long without seeing or smelling you
 const CHASE_SPEED_MULTIPLIER = 2; // chasing predators move 2x faster than when patrolling
 const PREDATOR_JUMP_VELOCITY = -280; // a bit higher than the player's jump, enough to clear a 3-tile pit
+const SENTRY_TURN_MS = 2500; // sentries (S on the map) turn to look the other way this often
+const SEARCH_LOOK_MS = 2500; // after losing you, a predator looks around where it last noticed you this long
+const PACK_CALL_RANGE = 192; // a predator that spots you calls others within 12 tiles to come look
+const SAFE_START_COLUMNS = 14; // roaming predators don't wander into the first 14 columns of the level
 const ALERT_SCENT_BOOST = 1.25; // while one predator chases you, the others see and smell 1.25x farther
+
+// Level tricks
+const CRUMBLE_DELAY_MS = 450; // a crumbling block breaks this long after you step on it
+const CRUMBLE_RESPAWN_MS = 3000; // and comes back this long after that
