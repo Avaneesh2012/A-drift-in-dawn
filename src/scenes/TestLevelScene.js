@@ -7,12 +7,15 @@
 //   C  crate (push it, stand on it)
 //   L  ladder (bottom of the ladder; it reaches up 8 tiles)
 //   J  spring (jump pad)
-//   V  elevator (on the floor; it rides up ELEVATOR_RISE_TILES tiles. Leave the 2 floor tiles under it empty)
+//   V  elevator, 4 tiles wide (put V on the floor at its left edge; leave the 4 floor tiles under it empty)
+//   ^  where an elevator stops at the top: same column as its V, in the row of the platform it reaches
 //      Chasing predators ride elevators too.
 // Edit the map to change the level. Keep every row the same length.
 // Water goes in the ground row, so you drop into it. Put pools inside a predator's
 // patrol path: hide underwater, let it walk over you, then go the other way.
 // Predators can jump gaps up to 3 tiles wide. Make a pit 4 wide to stop them following you.
+// Predators see in a cone in front of them (ground and crates block it) and smell all around
+// (ground blocks it). Sneaking shrinks both. Hiding underwater hides you completely.
 
 // Add ?test to the end of the game's link so predators can't smell you while testing.
 const TEST_MODE = new URLSearchParams(window.location.search).has('test');
@@ -28,18 +31,18 @@ const TEST_LEVEL = [
   '........................................................................................................................',
   '........................................................................................................................',
   '........................................................................................................................',
-  '........................................................................................................................',
-  '........................................................................................................................',
-  '......................................................###...###.........................................................',
+  '.....................................................................................C..................................',
+  '....................................................................................CC..........E.......................',
+  '......................................................###...###.............^...##########..########....................',
   '.........................................####...###...............###.............................................D.....',
-  '...............................................................................................................######...',
-  '................................####........................................................###.........................',
+  '.............................................................................................................^...######.',
+  '.....^...##########.............####........................................................###.........................',
   '.......................................................................###..............................................',
   '........................................................................................................................',
   '.......................###..............................................................###.....###.....................',
-  '....................................................###...###...###...###...............................................',
-  '..P..........E......C.........L.........J.............................................E..............E.......V.......E..',
-  '############~~####################################........................##########~~##################....#..#########',
+  '....................C...............................###...###...###...###...............................................',
+  '..P..V.........E....C.........L.........J...................................V.........E.............CE.......V..........',
+  '#####....###~~####################################........................##....####~~##################....#....#######',
   '##################################################........................##############################....############',
 ];
 
@@ -67,6 +70,7 @@ class TestLevelScene extends Phaser.Scene {
     this.predatorGroup = this.physics.add.group();
     this.predators = [];
     this.solidTiles = new Set(); // "column,row" of every tile a predator can stand on, so they can see pits
+    this.wallTiles = new Set(); // "column,row" of every ground tile: blocks sight and smell
     let start = { x: TILE * 2, y: TILE * 10 };
 
     // Build the level from the map
@@ -75,6 +79,7 @@ class TestLevelScene extends Phaser.Scene {
         const x = c * TILE + TILE / 2;
         const y = r * TILE + TILE / 2;
         if (cell === '#' || cell === '~') this.solidTiles.add(`${c},${r}`); // predators can walk on both
+        if (cell === '#') this.wallTiles.add(`${c},${r}`);
         if (cell === '#') this.ground.create(x, y, 'ground');
         else if (cell === '~') this.water.create(x, y, 'water').setDepth(2).setAlpha(0.85); // drawn in front of the player
         else if (cell === 'D') this.doors.create(x, y - TILE / 2, 'door');
@@ -83,7 +88,7 @@ class TestLevelScene extends Phaser.Scene {
         else if (cell === 'C') this.makeCrate(x, y);
         else if (cell === 'L') this.makeLadder(x, y);
         else if (cell === 'J') this.makeSpring(x, y);
-        else if (cell === 'V') this.makeElevator(c * TILE, (r + 1) * TILE);
+        else if (cell === 'V') this.makeElevator(c * TILE, (r + 1) * TILE, this.elevatorTopRow(r, c));
       });
     });
 
@@ -143,6 +148,7 @@ class TestLevelScene extends Phaser.Scene {
     this.ended = false;
 
     // Drawing layers
+    this.visionCones = this.add.graphics().setDepth(0.5); // under the predators, over the ground
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(10);
     // Meters in the top-left corner: stamina, sneak, oxygen
     ['STAMINA', 'SNEAK', 'OXYGEN'].forEach((label, i) => {
@@ -158,7 +164,7 @@ class TestLevelScene extends Phaser.Scene {
       .setDepth(10);
     // Control hints at the top of the screen, fading out after 8 seconds
     const hints = this.add
-      .text(8, 42, 'Arrows/WASD move   Up/W/Space jump   Hold S sneak   Hold Shift sprint\nHide in water  Climb ladders  Sprint-jump wide pits  Reach the door  Esc menu', {
+      .text(8, 42, 'Arrows/WASD move   Up/W/Space jump   Hold S sneak   Hold Shift sprint\nStay out of their sight  Hide in water or behind crates  Reach the door  Esc', {
         ...FONT,
         color: TEXT_COLORS.magenta,
       })
@@ -192,30 +198,40 @@ class TestLevelScene extends Phaser.Scene {
   // left = the tile's left edge, floorY = the top of the floor it sits on.
   // The car's plank (where you stand) lines up with the floor at the bottom
   // and with the platform ELEVATOR_RISE_TILES tiles up at the top.
-  makeElevator(left, floorY) {
+  makeElevator(left, floorY, topRow) {
     const PLANK_TOP = 13; // rows of art above the plank (the gear sticks up over it)
-    const car = this.elevators.create(left, 0, 'elevator', 0).setOrigin(0, 0).setScale(ART_SCALE).setDepth(1);
+    const s = ELEVATOR_SCALE;
+    const car = this.elevators.create(left, 0, 'elevator', 0).setOrigin(0, 0).setScale(s).setDepth(1);
     car.body.setAllowGravity(false);
     car.setImmovable(true);
-    car.body.setSize(41, 4).setOffset(24, PLANK_TOP); // only the plank is solid, not the gear
-    car.bottomY = floorY - PLANK_TOP * ART_SCALE;
-    car.topY = car.bottomY - ELEVATOR_RISE_TILES * TILE;
+    car.body.setSize(64, 4).setOffset(0, PLANK_TOP); // the whole plank is solid, so you can step on from either side
+    const topLevel = topRow === null ? floorY - ELEVATOR_RISE_TILES * TILE : topRow * TILE;
+    car.bottomY = floorY - PLANK_TOP * s;
+    car.topY = topLevel - PLANK_TOP * s;
     car.bottomLevel = floorY; // where the plank is at each end, so predators know which floor it serves
-    car.topLevel = floorY - ELEVATOR_RISE_TILES * TILE;
+    car.topLevel = topLevel;
     car.body.reset(left, car.bottomY);
     car.atTop = false;
     car.moving = 0; // -1 going up, 1 going down, 0 stopped
     car.riddenAt = -Infinity;
     car.waitForStepOff = false; // just arrived with you on it: wait until you step off before moving again
 
-    const gearX = left + 12 * ART_SCALE; // the cable hangs from the gear
+    const gearX = left + 12 * s; // the cable hangs from the gear
     car.pulley = this.add
-      .image(gearX - 13 * ART_SCALE, car.topY - 12, 'elevator-top')
+      .image(gearX - 13 * s, car.topY - 12, 'elevator-top')
       .setOrigin(0, 1)
-      .setScale(ART_SCALE)
+      .setScale(s)
       .setDepth(1);
-    car.cable = this.add.image(gearX, car.pulley.y, 'elevator-cable').setOrigin(0.5, 0).setScale(ART_SCALE).setDepth(0);
+    car.cable = this.add.image(gearX, car.pulley.y, 'elevator-cable').setOrigin(0.5, 0).setScale(s).setDepth(0);
     this.updateCable(car);
+  }
+
+  // The row of the ^ above an elevator's V (where it stops at the top), or null if there isn't one
+  elevatorTopRow(row, column) {
+    for (let r = row - 1; r >= 0; r--) {
+      if (TEST_LEVEL[r][column] === '^') return r;
+    }
+    return null;
   }
 
   updateCable(car) {
@@ -274,6 +290,8 @@ class TestLevelScene extends Phaser.Scene {
     predator.chasing = false;
     predator.climbing = false;
     predator.usingElevator = false; // waiting for or riding an elevator while chasing
+    predator.lastDetected = -Infinity; // when it last saw or smelled you
+    predator.sawYou = false; // true if it saw you, false if it only smelled you
     // "!" above its head while it's chasing you
     predator.alert = this.add
       .text(x, y - TILE, '!', { ...FONT, fontSize: '12px', color: TEXT_COLORS.hotPink })
@@ -396,28 +414,39 @@ class TestLevelScene extends Phaser.Scene {
   }
 
   updatePredators() {
-    // Pack alert: while any predator is chasing you, the others smell 1.25x farther.
+    // Pack alert: while any predator is chasing you, the others see and smell 1.25x farther.
     // It ends when every chasing predator has lost you.
     const packAlerted = this.predators.some((p) => p.chasing);
     this.chased = false;
-    // Sneaking lets you get a little closer before they smell you
-    const baseRange = this.sneaking ? SCENT_RANGE_SNEAK : SCENT_RANGE;
+    this.seen = false;
+    // Sneaking shrinks how far they can see and smell you
+    const baseScent = this.sneaking ? SCENT_RANGE_SNEAK : SCENT_RANGE;
+    const baseVision = this.sneaking ? VISION_RANGE_SNEAK : VISION_RANGE;
+    const now = this.time.now;
+    this.visionCones.clear();
 
     for (const predator of this.predators) {
-      const range = packAlerted && !predator.chasing ? baseRange * ALERT_SCENT_BOOST : baseRange;
+      const boost = packAlerted && !predator.chasing ? ALERT_SCENT_BOOST : 1;
+      const scentRange = baseScent * boost;
+      const visionRange = baseVision * boost;
       // Fell into a pit: put it back where it started
       if (predator.y > this.worldHeight + TILE * 2) {
         predator.setPosition(predator.startX, predator.startY).setVelocity(0, 0);
         predator.chasing = false;
       }
 
-      // Smell you: start chasing. Hide underwater or get far enough away: it gives up.
-      const distance = Phaser.Math.Distance.Between(this.player.x, this.player.y, predator.x, predator.y);
-      if (!predator.chasing && !this.hidden && !TEST_MODE && distance < range) {
+      // See you (in its cone, nothing in the way) or smell you (close, no ground in the way): chase.
+      // Hide underwater, or stay out of sight and smell for a while: it gives up.
+      const sees = !this.hidden && !TEST_MODE && this.canSee(predator, visionRange);
+      const smells = !this.hidden && !TEST_MODE && !sees && this.canSmell(predator, scentRange);
+      if (sees || smells) {
+        predator.lastDetected = now;
+        predator.sawYou = sees;
         predator.chasing = true;
-      } else if (predator.chasing && (this.hidden || (distance > CHASE_LOSE_RANGE && !predator.usingElevator))) {
+      } else if (predator.chasing && (this.hidden || (now - predator.lastDetected > LOSE_TRACK_MS && !predator.usingElevator))) {
         predator.chasing = false;
       }
+      if (predator.chasing && predator.sawYou) this.seen = true;
 
       if (predator.chasing) this.chase(predator);
       else this.patrol(predator);
@@ -425,6 +454,7 @@ class TestLevelScene extends Phaser.Scene {
       if (predator.chasing) this.chased = true;
 
       predator.alert.setPosition(predator.x, predator.body.top - 1).setVisible(predator.chasing);
+      if (SHOW_VISION_CONES) this.drawVisionCone(predator, visionRange);
 
       // Caught: it touched you while you weren't hidden
       if (!this.hidden && !TEST_MODE && this.physics.overlap(this.player, predator)) {
@@ -432,6 +462,80 @@ class TestLevelScene extends Phaser.Scene {
         return;
       }
     }
+  }
+
+  // ---- Raycasting: what predators can see and smell ----
+
+  // Where a predator's eyes are
+  eyeOf(predator) {
+    return { x: predator.x + predator.dir * 4, y: predator.body.top + 4 };
+  }
+
+  // True if a point is inside ground (or a crate, when crates count)
+  blocksAt(x, y, cratesBlock) {
+    if (this.wallTiles.has(`${Math.floor(x / TILE)},${Math.floor(y / TILE)}`)) return true;
+    if (cratesBlock) {
+      for (const crate of this.crates.getChildren()) {
+        const b = crate.body;
+        if (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) return true;
+      }
+    }
+    return false;
+  }
+
+  // March along a ray from (x, y) at angle for up to maxLength pixels.
+  // Returns how far it got before hitting something.
+  castRay(x, y, angle, maxLength, cratesBlock) {
+    const step = 4;
+    const dx = Math.cos(angle) * step;
+    const dy = Math.sin(angle) * step;
+    for (let travelled = step; travelled <= maxLength; travelled += step) {
+      x += dx;
+      y += dy;
+      if (this.blocksAt(x, y, cratesBlock)) return travelled - step;
+    }
+    return maxLength;
+  }
+
+  // True if nothing blocks the straight line from (x1, y1) to (x2, y2)
+  clearLine(x1, y1, x2, y2, cratesBlock) {
+    const length = Phaser.Math.Distance.Between(x1, y1, x2, y2);
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    return this.castRay(x1, y1, angle, length, cratesBlock) >= length - 4;
+  }
+
+  // Sight: you're within range, inside its cone (where it's facing), and no ground or crate is in the way
+  canSee(predator, range) {
+    const eye = this.eyeOf(predator);
+    const dx = this.player.x - eye.x;
+    const dy = this.player.y - eye.y;
+    if (Math.hypot(dx, dy) > range) return false;
+    const facing = predator.dir > 0 ? 0 : Math.PI;
+    const off = Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(dy, dx) - facing));
+    if (off > Phaser.Math.DegToRad(VISION_HALF_ANGLE)) return false;
+    return this.clearLine(eye.x, eye.y, this.player.x, this.player.y, true);
+  }
+
+  // Smell: you're within range in any direction and no ground is in the way (crates don't stop smell)
+  canSmell(predator, range) {
+    if (Phaser.Math.Distance.Between(predator.x, predator.y, this.player.x, this.player.y) > range) return false;
+    return this.clearLine(predator.x, predator.y, this.player.x, this.player.y, false);
+  }
+
+  // Draw the cone of rays a predator can see, cut short where ground or crates block it
+  drawVisionCone(predator, range) {
+    const eye = this.eyeOf(predator);
+    const facing = predator.dir > 0 ? 0 : Math.PI;
+    const half = Phaser.Math.DegToRad(VISION_HALF_ANGLE);
+    const rays = 12;
+    const points = [new Phaser.Math.Vector2(eye.x, eye.y)];
+    for (let i = 0; i <= rays; i++) {
+      const angle = facing - half + (2 * half * i) / rays;
+      const length = this.castRay(eye.x, eye.y, angle, range, true);
+      points.push(new Phaser.Math.Vector2(eye.x + Math.cos(angle) * length, eye.y + Math.sin(angle) * length));
+    }
+    this.visionCones.fillStyle(COLORS.hotPink, predator.chasing ? 0.22 : 0.1);
+    this.visionCones.fillPoints(points, true);
   }
 
   // Walk back and forth around the starting spot (and head back there after a chase)
@@ -610,7 +714,7 @@ class TestLevelScene extends Phaser.Scene {
 
     let status = '';
     if (this.hidden) status = lowOxygen ? 'HIDDEN - GET AIR!' : 'HIDDEN (UNDERWATER)';
-    else if (this.chased) status = 'IT SMELLS YOU - RUN!';
+    else if (this.chased) status = this.seen ? 'IT SEES YOU - RUN!' : 'IT SMELLS YOU - RUN!';
     else if (this.sneaking) status = 'SNEAKING';
     else if (this.sneakBlocked && coolingDown) status = 'SNEAK COOLDOWN';
     this.statusText.setText(status);
