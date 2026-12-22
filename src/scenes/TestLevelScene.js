@@ -630,6 +630,9 @@ class TestLevelScene extends Phaser.Scene {
   pickRoamTarget(predator, now) {
     const start = this.predatorNode(predator);
     if (!start) {
+      // Not on a spot it knows (a corner, a crate edge): step toward the nearest one
+      const near = this.navNodeUnder(predator.x, predator.body.bottom) || this.nearestNode(predator);
+      if (near) this.setPath(predator, [{ key: near.key, from: near.key, type: 'walk' }], now);
       predator.idleUntil = now + 300;
       return;
     }
@@ -848,11 +851,7 @@ class TestLevelScene extends Phaser.Scene {
         nav.set(key, { key, c, r, stand: standable(c, r), ladder: ladderCells.has(key), car: carCells.get(key) || null, edges: [] });
       }
     }
-    const link = (from, to, type, cost) => from.edges.push({ to: to.key, type, cost });
-    const clear = (c, r1, r2) => {
-      for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) if (blocks(c, r)) return false;
-      return true;
-    };
+    const link = (from, to, type, cost, jumpV) => from.edges.push({ to: to.key, type, cost, jumpV });
 
     for (const n of nav.values()) {
       const { c, r } = n;
@@ -884,11 +883,8 @@ class TestLevelScene extends Phaser.Scene {
             if (dy < 0 && d > 3) continue;
             const t = nav.get(this.navKey(c + dir * d, r + dy));
             if (!t || !t.stand || t.car) continue;
-            const apex = Math.min(r, r + dy) - 1;
-            if (!clear(c, apex, r - 1) || !clear(c + dir * d, apex, r + dy - 1)) continue;
-            let ok = true;
-            for (let i = 1; i < d && ok; i++) ok = clear(c + dir * i, apex, Math.min(r, r + dy));
-            if (ok) link(n, t, 'jump', d + 1.5 + Math.max(0, -dy) * 0.5);
+            const jumpV = this.planJump(c, r, c + dir * d, r + dy, blocks);
+            if (jumpV !== null) link(n, t, 'jump', d + 1.5 + Math.max(0, -dy) * 0.5, jumpV);
           }
         }
       }
@@ -906,6 +902,76 @@ class TestLevelScene extends Phaser.Scene {
     }
     this.nav = nav;
     for (const predator of this.predators) predator.homeNode = this.navNodeUnder(predator.startX, predator.startY + TILE / 2);
+  }
+
+  // Tries the jump from tile (c, r) to tile (tc, tr) in a quick pretend run, from running off the
+  // edge (no hop) up to a full jump. Returns the lowest jump speed that lands there without hitting anything
+  // overhead, or null if none does. Predators use that speed when they make the jump for real.
+  planJump(c, r, tc, tr, blocks) {
+    const dt = 1 / 60;
+    const startX = c * TILE + TILE / 2;
+    const startFeet = (r + 1) * TILE;
+    const targetX = tc * TILE + TILE / 2;
+    const targetFeet = (tr + 1) * TILE;
+    const hits = (x, feet) => {
+      for (let col = Math.floor((x - 7) / TILE); col <= Math.floor((x + 7) / TILE); col++) {
+        for (let row = Math.floor((feet - 15) / TILE); row <= Math.floor((feet - 1) / TILE); row++) {
+          if (blocks(col, row)) return true;
+        }
+      }
+      return false;
+    };
+    // 0 = no hop, just run off the edge (only works going down)
+    const speeds = targetFeet > startFeet ? [0, 160, 200, 240, -PREDATOR_JUMP_VELOCITY] : [160, 200, 240, -PREDATOR_JUMP_VELOCITY];
+    for (const v of speeds) {
+      const disc = v * v + 2 * GRAVITY * (targetFeet - startFeet);
+      if (disc < 0) continue; // not high enough
+      const vx = (targetX - this.leaveX(c, startX, targetX, v)) / ((v + Math.sqrt(disc)) / GRAVITY);
+      if (Math.abs(vx) > 140) continue; // too far for this height
+      let x = startX;
+      let feet = startFeet;
+      let vy = -v;
+      for (let i = 0; i < 180; i++) {
+        if (!hits(x + vx * dt, feet)) x += vx * dt; // slide along walls
+        vy += GRAVITY * dt;
+        const next = feet + vy * dt;
+        if (hits(x, next)) {
+          if (vy < 0) break; // bumped its head
+          const landed = Math.floor((next - 1) / TILE) * TILE;
+          if (v === 0 && landed === startFeet) {
+            vy = 0; // still running along the ledge it started on
+            continue;
+          }
+          if (Math.abs(landed - targetFeet) < 2 && Math.abs(x - targetX) < 10) return v;
+          break;
+        }
+        feet = next;
+        if (feet > (this.rows.length + 2) * TILE) break; // fell out of the level
+      }
+    }
+    return null;
+  }
+
+  // The closest spot on the same row as the predator's feet (or the row below), for when it is
+  // standing somewhere odd and needs to step back onto a spot it knows
+  nearestNode(predator) {
+    const row = Math.floor((predator.body.bottom - 2) / TILE);
+    const col = Math.floor(predator.x / TILE);
+    for (let d = 1; d <= 3; d++) {
+      for (const c of [col - d, col + d]) {
+        for (const r of [row, row + 1]) {
+          const n = this.nav.get(this.navKey(c, r));
+          if (n && n.stand) return n;
+        }
+      }
+    }
+    return null;
+  }
+
+  // Where a jump really starts. With no hop it's where the predator walks off the edge of its tile.
+  leaveX(column, x, targetX, v) {
+    if (v !== 0) return x;
+    return targetX > x ? (column + 1) * TILE + TILE / 2 : column * TILE - TILE / 2;
   }
 
   // The spot at (x, feet), or the first one below it.
@@ -929,7 +995,7 @@ class TestLevelScene extends Phaser.Scene {
     const onLadder = !body.allowGravity;
     if (!onLadder && !(body.blocked.down || body.touching.down)) return null;
     const r = Math.floor((body.bottom - 2) / TILE);
-    for (const x of [predator.x, predator.x - 6, predator.x + 6]) {
+    for (const x of [predator.x, body.left + 1, body.right - 1]) {
       const node = this.nav.get(this.navKey(Math.floor(x / TILE), r));
       if (node) return node;
     }
@@ -949,7 +1015,7 @@ class TestLevelScene extends Phaser.Scene {
         const nd = d + edge.cost;
         if (nd < (dist.has(edge.to) ? dist.get(edge.to) : Infinity)) {
           dist.set(edge.to, nd);
-          prev.set(edge.to, { from: key, type: edge.type });
+          prev.set(edge.to, { from: key, type: edge.type, jumpV: edge.jumpV });
           heapPush(heap, [nd, edge.to]);
         }
       }
@@ -963,7 +1029,7 @@ class TestLevelScene extends Phaser.Scene {
     const steps = [];
     for (let key = goalKey; found.prev.has(key); key = found.prev.get(key).from) {
       const step = found.prev.get(key);
-      steps.push({ key, from: step.from, type: step.type });
+      steps.push({ key, from: step.from, type: step.type, jumpV: step.jumpV });
     }
     return steps.reverse();
   }
@@ -1035,14 +1101,16 @@ class TestLevelScene extends Phaser.Scene {
     }
 
     if (step.type === 'drop') {
-      const dx = tx - p.x;
       body.setAllowGravity(true);
-      p.setVelocityX(Math.abs(dx) > 2 ? Math.sign(dx) * Math.min(speed, 60) : 0);
-      if (onGround && Math.abs(body.bottom - toBottom) < 4) {
-        if (Math.abs(dx) <= 4) return next();
-      } else if (onGround && body.bottom > toBottom + 4) {
-        return 'lost';
+      const stillOnLedge = onGround && Math.abs(body.bottom - (from.r + 1) * TILE) < 4;
+      if (stillOnLedge) {
+        p.setVelocityX(Math.sign(to.c - from.c) * Math.min(speed, 60)); // keep walking until it falls
+        return 'moving';
       }
+      const dx = tx - p.x;
+      p.setVelocityX(Math.abs(dx) > 2 ? Math.sign(dx) * Math.min(speed, 60) : 0);
+      if (onGround && Math.abs(body.bottom - toBottom) < 4) return next(); // landed
+      if (onGround && body.bottom > toBottom + 4) return 'lost';
       return 'moving';
     }
 
@@ -1057,17 +1125,18 @@ class TestLevelScene extends Phaser.Scene {
         }
         // Work out how fast to go sideways so it lands on the spot
         const drop = toBottom - body.bottom;
-        const v = -PREDATOR_JUMP_VELOCITY;
+        const v = step.jumpV !== undefined ? step.jumpV : -PREDATOR_JUMP_VELOCITY; // as high as the planned jump needs
         const airTime = (v + Math.sqrt(Math.max(0, v * v + 2 * GRAVITY * drop))) / GRAVITY;
-        p.jumpVx = Phaser.Math.Clamp((tx - p.x) / airTime, -120, 120);
+        p.jumpVx = Phaser.Math.Clamp((tx - this.leaveX(from.c, p.x, tx, v)) / airTime, -140, 140);
         body.setAllowGravity(true);
-        p.setVelocity(p.jumpVx, PREDATOR_JUMP_VELOCITY);
+        p.setVelocity(p.jumpVx, -v);
         p.jumping = true;
         p.jumpedAt = now;
         return 'moving';
       }
       p.setVelocityX(p.jumpVx);
-      if (onGround && now - p.jumpedAt > 150) {
+      const stillOnLedge = step.jumpV === 0 && Math.abs(body.bottom - (from.r + 1) * TILE) < 4; // running off the edge
+      if (onGround && now - p.jumpedAt > 150 && !stillOnLedge) {
         p.jumping = false;
         if (Math.abs(body.bottom - toBottom) < 4 && Math.abs(p.x - tx) < 12) return next();
         return 'lost';
