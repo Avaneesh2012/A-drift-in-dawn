@@ -13,6 +13,12 @@ class BootScene extends Phaser.Scene {
       frameWidth: SPRITES.spring.width,
       frameHeight: SPRITES.spring.height,
     });
+    this.load.spritesheet('elevator', SPRITES.elevator.data, {
+      frameWidth: SPRITES.elevator.width,
+      frameHeight: SPRITES.elevator.height,
+    });
+    this.load.image('elevator-top', SPRITES.elevatorTop.data);
+    this.load.image('elevator-cable', SPRITES.elevatorCable.data);
   }
 
   create() {
@@ -28,6 +34,14 @@ class BootScene extends Phaser.Scene {
       key: 'spring-bounce',
       frames: this.anims.generateFrameNumbers('spring', { frames: [1, 2, 3, 4, 5, 6, 7, 0] }),
       frameRate: 24,
+    });
+
+    // Elevator: the gear turns while it moves (frame 0 is the still frame)
+    this.anims.create({
+      key: 'elevator-move',
+      frames: this.anims.generateFrameNumbers('elevator', { frames: [1, 2, 3, 4] }),
+      frameRate: 10,
+      repeat: -1,
     });
 
     this.scene.start('Menu');
