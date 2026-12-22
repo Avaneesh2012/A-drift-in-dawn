@@ -1,9 +1,12 @@
-// Tutorial: a short level that teaches the controls and tricks one at a time.
+// Tutorial: a short level that teaches the controls one at a time.
 // It plays like the test level (same rules), but you go back to the last tip instead of
 // restarting, and its predators stay close to home.
 // Map legend: see TestLevelScene.js.
 
 const TUTORIAL_LEVEL = [
+  // (the empty rows at the top keep the tip box from covering you)
+  '..................................................................................................................................................................',
+  '..................................................................................................................................................................',
   '..................................................................................................................................................................',
   '..................................................................................................................................................................',
   '..................................................................................................................................................................',
@@ -15,8 +18,8 @@ const TUTORIAL_LEVEL = [
   '.............................................##.............##........##..............##..........................................................................',
   '.............................................##.............##........##..............##..........................................................................',
   '................#............................##.............##........##..............##............C.............................................................',
-  '..P.........#...#.....................L......##.....J.......##....C...##....V.........##.......C....C.......S................TT.....................E........D....',
-  '#####################...####.....###########################################....########################.###############.#########XXXXXX#####~~###################',
+  '..P.........#...#.....................L......##.....J.......##....C...##....V.........##.......C....C.......S.......................................E........D....',
+  '#####################...####.....###########################################....########################.###############.####################~~###################',
   '#####################...####.....#######################################################################.................#########......##########################',
   '#####################...####.....#######################################################################................L#########......##########################',
   '#####################...####.....#################################################################################################......##########################',
@@ -27,19 +30,17 @@ const TUTORIAL_LEVEL = [
 // Each tip shows once the player reaches its column. If you get caught, hurt or fall,
 // you go back to the checkpoint [column, row] of the last tip you reached.
 const TUTORIAL_TIPS = [
-  { column: 0, checkpoint: [2, 11], text: 'Move with the Arrow keys or A / D' },
-  { column: 8, checkpoint: [8, 11], text: 'Jump with Up, W or Space' },
-  { column: 18, checkpoint: [18, 11], text: 'Jump over the gaps. For the long one, hold Shift to sprint, then jump' },
-  { column: 34, checkpoint: [34, 11], text: 'Hold Up on the ladder to climb it. Walk off at the top' },
-  { column: 48, checkpoint: [48, 11], text: 'Land on the spring to bounce up high' },
-  { column: 63, checkpoint: [63, 11], text: 'Walk into the crate to push it to the wall. Stand on it to climb over' },
-  { column: 73, checkpoint: [73, 11], text: 'Step onto the elevator to ride it. Stand next to one to call it' },
-  { column: 89, checkpoint: [89, 11], text: 'The pink cone is what a predator can see. Crates block its view: hide behind them' },
-  { column: 97, checkpoint: [97, 11], text: 'Up close they smell you. Hold Down or S to sneak: they see and smell less. When it looks away, sneak to the hole' },
-  { column: 104, checkpoint: [106, 14], text: 'Ground blocks sight and smell. Climb out at the end of the tunnel' },
-  { column: 122, checkpoint: [122, 11], text: 'Thorns hurt! Jump over them' },
-  { column: 128, checkpoint: [128, 11], text: 'Cracked blocks crumble soon after you stand on them. Keep moving!' },
-  { column: 137, checkpoint: [137, 11], text: "Drop into the water to hide: predators can't see or smell you there. Watch your OXYGEN bar" },
+  { column: 0, checkpoint: [2, 13], text: 'Move with the Arrow keys or A / D' },
+  { column: 8, checkpoint: [8, 13], text: 'Jump with Up, W or Space' },
+  { column: 18, checkpoint: [18, 13], text: 'Jump over the gaps. For the long one, hold Shift to sprint, then jump' },
+  { column: 34, checkpoint: [34, 13], text: 'Hold Up on the ladder to climb it. Walk off at the top' },
+  { column: 48, checkpoint: [48, 13], text: 'Land on the spring to bounce up high' },
+  { column: 63, checkpoint: [63, 13], text: 'Walk into the crate to push it to the wall. Stand on it to climb over' },
+  { column: 73, checkpoint: [73, 13], text: 'Step onto the elevator to ride it. Stand next to one to call it' },
+  { column: 89, checkpoint: [89, 13], text: 'Predators see a short way in front of them. Crates block their view: hide behind them' },
+  { column: 97, checkpoint: [97, 13], text: 'Up close they smell you. Hold Down or S to sneak: they see and smell less. When it looks away, sneak to the hole' },
+  { column: 104, checkpoint: [106, 16], text: 'Ground blocks sight and smell. Climb out at the end of the tunnel' },
+  { column: 137, checkpoint: [137, 13], text: "Drop into the water to hide: predators can't see or smell you there. Watch your OXYGEN bar" },
   { column: 153, checkpoint: null, text: 'Reach the door to finish!' },
 ];
 
@@ -102,7 +103,7 @@ class TutorialScene extends TestLevelScene {
     }
   }
 
-  // Caught, hurt, fell or drowned: go back to the last checkpoint instead of restarting
+  // Caught, fell or drowned: go back to the last checkpoint instead of restarting
   endLevel(message) {
     if (this.respawning || this.ended) return;
     this.respawning = true;
