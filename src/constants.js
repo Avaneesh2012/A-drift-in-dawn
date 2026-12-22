@@ -41,6 +41,9 @@ const JUMP_VELOCITY = -260; // about 3.5 tiles high
 const JUMP_BUFFER_MS = 120; // a jump pressed this soon before landing still counts
 const CLIMB_SPEED = 60; // on ladders
 const SPRING_VELOCITY = -420; // springs launch about 9 tiles high
+const ELEVATOR_SPEED = 40; // px per second
+const ELEVATOR_RISE_TILES = 7; // how far up it goes
+const ELEVATOR_RETURN_MS = 2000; // left at the top this long with nobody on it, it comes back down
 const ART_SCALE = 0.5; // the designers' art is drawn at 2x, so show it at half size
 
 // Stamina (used for sprinting)
