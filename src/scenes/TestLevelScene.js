@@ -95,7 +95,7 @@ class TestLevelScene extends Phaser.Scene {
       [...row].forEach((cell, c) => {
         const x = c * TILE + TILE / 2;
         const y = r * TILE + TILE / 2;
-        if ('#~X'.includes(cell)) this.solidTiles.add(`${c},${r}`);
+        if (this.solidChars().includes(cell)) this.solidTiles.add(`${c},${r}`);
         if (cell === '#') this.wallTiles.add(`${c},${r}`);
         if (cell === '#') this.ground.create(x, y, 'ground');
         else if (cell === '~') this.water.create(x, y, 'water').setDepth(2).setAlpha(0.85); // drawn in front of the player
@@ -108,7 +108,7 @@ class TestLevelScene extends Phaser.Scene {
         else if (cell === 'C') this.makeCrate(x, y);
         else if (cell === 'L') this.makeLadder(x, y);
         else if (cell === 'J') this.makeSpring(x, y);
-        else if (cell === 'V') this.makeElevator(c * TILE, (r + 1) * TILE, this.elevatorTopRow(r, c));
+        else if (cell === 'V') this.makeElevator(c * TILE, (r + 1) * TILE, this.elevatorTopRow(r, c)); else this.makeExtra(cell, x, y, c, r);
       });
     });
 
@@ -406,6 +406,7 @@ class TestLevelScene extends Phaser.Scene {
   }
 
   // True if a predator could stand on this map tile (ground, water or a crumbling block)
+  solidChars() { return '#~X'; } makeExtra() {} // later levels add their own map letters
   isSolid(column, row) {
     return this.solidTiles.has(`${column},${row}`);
   }
@@ -831,7 +832,7 @@ class TestLevelScene extends Phaser.Scene {
     const H = rows.length;
     this.navWidth = W;
     const cellAt = (c, r) => (c < 0 || c >= W ? '#' : r < 0 || r >= H ? '.' : rows[r][c]);
-    const blocks = (c, r) => '#~X'.includes(cellAt(c, r));
+    const blocks = (c, r) => this.solidChars().includes(cellAt(c, r));
 
     // Elevator cars: the 4 tiles on the car, at the bottom and at the top
     const carCells = new Map();
@@ -991,7 +992,7 @@ class TestLevelScene extends Phaser.Scene {
   navNodeUnder(x, bottom) {
     const c = Math.floor(x / TILE);
     const feetRow = Math.floor((bottom - 2) / TILE);
-    const solid = (r) => '#~X'.includes((this.rows[r] || '.')[c] || '#');
+    const solid = (r) => this.solidChars().includes((this.rows[r] || '.')[c] || '#');
     if (solid(feetRow)) return this.nav.get(this.navKey(c, feetRow - 1)) || null;
     for (let r = Math.max(0, feetRow); r < this.rows.length; r++) {
       const node = this.nav.get(this.navKey(c, r));
