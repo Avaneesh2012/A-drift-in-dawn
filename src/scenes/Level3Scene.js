@@ -1,0 +1,283 @@
+// Level 3: the tower (World 3). Art and layout from Niko's "world 3 starter kit".
+// It plays like the test level, but you start again at the last statue you touched.
+// Map legend: see TestLevelScene.js, plus:
+//   =  gold plank (thin and solid)
+//   K  statue checkpoint: touch it and you come back here if you get caught
+//   W  seesaw (tips toward you when you stand on it)
+// Elevators (V) look different depending on which column they are in (LEVEL3_ELEVATORS).
+
+const LEVEL3 = [
+  '####################################################',
+  '#..................................................#',
+  '#..................................................#',
+  '#............................D.......S.....C.......#',
+  '#...........................=====.=====..======^...#',
+  '#.....................======.......................#',
+  '#..................................................#',
+  '#......................===.........................#',
+  '#..................................................#',
+  '#..................====............................#',
+  '#........................====...=====..............#',
+  '#..................................................#',
+  '#...................C.....K...===...E....C.....V...#',
+  '############....####################################',
+  '#..................................................#',
+  '#..................................................#',
+  '#............==============........................#',
+  '#............................=====.....===.===.....#',
+  '#..................................................#',
+  '#..........................==......................#',
+  '#..................................................#',
+  '#............................==.===^.........======#',
+  '#..............=====...............................#',
+  '#.......=====........=====.........................#',
+  '#..................................................#',
+  '#........===.......................................#',
+  '#...===...===......................................#',
+  '#..............====..====..........................#',
+  '#..................................V...............#',
+  '#..........................^...=========...........#',
+  '#........................................=====.....#',
+  '#..................................................#',
+  '#............................................======#',
+  '#..................................................#',
+  '#..............................====.==.====........#',
+  '#..................................................#',
+  '#........................==........................#',
+  '#................==..======........................#',
+  '#......=.===.====...=======........................#',
+  '#.P.........C.......E......V.........K......L..W...#',
+  '####################################################',
+  '####################################################',
+];
+
+// Column of each V -> which of Niko's elevators it looks like
+const LEVEL3_ELEVATORS = { 27: 'lift', 35: 'cage', 47: 'gear' };
+
+const LEVEL3_COLORS = {
+  wall: 0x474d4d, // tower wall behind everything
+  wallLine: 0x3c4340,
+  stone: 0x30383a, // solid stone blocks
+  stoneTop: 0x696a6a,
+  plank: 0xcfa652,
+  plankLight: 0xe2c27a,
+  plankDark: 0xbd9749,
+  plankEnd: 0x663931,
+  rope: 0x8f563b,
+};
+
+class Level3Scene extends TestLevelScene {
+  constructor() {
+    super('Level3');
+  }
+
+  levelRows() {
+    return LEVEL3;
+  }
+
+  // Planks count as ground for walking, jumping and the predators' map
+  solidChars() {
+    return '#~X=';
+  }
+
+  preload() {
+    for (const [key, s] of Object.entries(SPRITES_W3)) {
+      if (!this.textures.exists(key)) this.load.spritesheet(key, s.data, { frameWidth: s.w, frameHeight: s.h });
+    }
+  }
+
+  create() {
+    this.makeTextures();
+    this.statues = [];
+    this.seesaws = [];
+    this.w3cars = [];
+    super.create();
+    this.safeColumns = 8;
+    this.checkpoint = null;
+    this.respawning = false;
+
+    // Stone look: a brick wall behind everything, darker stone blocks
+    const w = this.rows[0].length * TILE;
+    this.add.tileSprite(0, 0, w, this.worldHeight, 'w3-wall').setOrigin(0, 0).setDepth(-2);
+    this.ground.getChildren().forEach((tile) => {
+      if (!tile.isPlank) tile.setTexture('w3-stone');
+    });
+
+    this.ropes = this.add.graphics().setDepth(0);
+    this.add
+      .text(GAME_WIDTH - 8, GAME_HEIGHT - 4, 'LEVEL 3   Esc: leave', { ...FONT, color: TEXT_COLORS.peach })
+      .setOrigin(1, 1)
+      .setScrollFactor(0)
+      .setDepth(10);
+    this.checkpointText = this.add
+      .text(GAME_WIDTH / 2, 40, 'CHECKPOINT', { ...FONT, fontSize: '14px', color: TEXT_COLORS.peach })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(10)
+      .setAlpha(0);
+    this.syncDecor();
+  }
+
+  // Plain textures drawn in code (the stone and the planks)
+  makeTextures() {
+    const C = LEVEL3_COLORS;
+    const g = this.make.graphics({ x: 0, y: 0, add: false });
+    if (!this.textures.exists('w3-wall')) {
+      g.fillStyle(C.wall).fillRect(0, 0, 32, 16);
+      g.fillStyle(C.wallLine).fillRect(0, 7, 32, 1).fillRect(0, 15, 32, 1).fillRect(15, 0, 1, 7).fillRect(7, 8, 1, 7).fillRect(23, 8, 1, 7);
+      g.generateTexture('w3-wall', 32, 16);
+      g.clear();
+    }
+    if (!this.textures.exists('w3-stone')) {
+      g.fillStyle(C.stone).fillRect(0, 0, TILE, TILE);
+      g.fillStyle(C.stoneTop).fillRect(0, 0, TILE, 2);
+      g.fillStyle(C.wallLine).fillRect(0, 8, TILE, 1).fillRect(7, 2, 1, 6).fillRect(12, 9, 1, 7);
+      g.generateTexture('w3-stone', TILE, TILE);
+      g.clear();
+    }
+    if (!this.textures.exists('w3-plank')) {
+      g.fillStyle(C.plankLight).fillRect(0, 0, TILE, 1);
+      g.fillStyle(C.plank).fillRect(0, 1, TILE, 2);
+      g.fillStyle(C.plankDark).fillRect(0, 3, TILE, 1);
+      g.fillStyle(C.plankEnd).fillRect(0, 4, TILE, 1);
+      g.generateTexture('w3-plank', TILE, TILE);
+      g.clear();
+    }
+    g.destroy();
+    const anim = (key, texture, frames, rate) => {
+      if (!this.anims.exists(key))
+        this.anims.create({ key, frames: this.anims.generateFrameNumbers(texture, { start: 0, end: frames - 1 }), frameRate: rate, repeat: -1 });
+    };
+    anim('w3-gear-turn', 'w3-gear', 4, 10);
+    anim('w3-wheel-turn', 'w3-wheel', 3, 8);
+    anim('w3-arch-move', 'w3-arch', 3, 6);
+  }
+
+  // Map letters the test level doesn't know
+  makeExtra(cell, x, y, column, row) {
+    if (cell === '=') {
+      const plank = this.ground.create(x, y, 'w3-plank');
+      plank.isPlank = true;
+      plank.body.setSize(TILE, 6, false); // only the top of the tile is solid
+      plank.body.setOffset(0, 0);
+    } else if (cell === 'K') {
+      const image = this.add.image(x, y + TILE / 2, 'w3-judge').setOrigin(0.5, 1).setScale(0.4).setDepth(-1);
+      this.statues.push({ x, y, image, reached: false });
+    } else if (cell === 'W') {
+      const cx = x + TILE / 2;
+      const base = this.add.image(cx, y + TILE / 2, 'w3-sea').setOrigin(0.5, 1).setScale(ART_SCALE).setDepth(0.6);
+      const board = this.add.image(cx, base.y - base.displayHeight, 'w3-saw').setScale(ART_SCALE).setDepth(0.6);
+      this.seesaws.push({ x: cx, y, board, tilt: 0 });
+    }
+  }
+
+  // Same elevator as the test level, dressed up as one of Niko's
+  makeElevator(left, floorY, topRow) {
+    super.makeElevator(left, floorY, topRow);
+    const car = this.elevators.getChildren()[this.elevators.getLength() - 1];
+    const style = LEVEL3_ELEVATORS[Math.round(left / TILE)];
+    if (!style) return;
+    car.setAlpha(0); // keep its solid plank, show Niko's art instead
+    car.pulley.setVisible(false);
+    car.cable.setVisible(false);
+    const deco = { car, style, parts: [] };
+    if (style === 'gear') {
+      // A gear that climbs a gold pole, carrying the plank
+      const poleX = left + 32;
+      const poleTop = car.topY - 24;
+      deco.parts.push(this.add.tileSprite(poleX, poleTop, 4, car.bottomLevel - poleTop, 'w3-pole').setOrigin(0.5, 0).setDepth(0));
+      deco.plank = this.add.image(left, 0, 'w3-bcar').setOrigin(0, 0).setDepth(1);
+      deco.gear = this.add.sprite(poleX, 0, 'w3-gear', 0).setScale(1.4).setDepth(1.1);
+      deco.offset = 13 - 14; // plank top in the art is 14 rows down
+    } else if (style === 'lift') {
+      // A dome car on ropes from a pulley wheel
+      deco.wheel = this.add.sprite(left + 32, car.topY - 44, 'w3-wheel', 0).setOrigin(0.5, 0).setDepth(1);
+      deco.plank = this.add.image(left + 3, 0, 'w3-liftcar').setOrigin(0, 0).setScale(1.03).setDepth(1);
+      deco.offset = 13 - 13;
+      deco.ropes = [left + 32 - 13, left + 32 + 13];
+    } else if (style === 'cage') {
+      // A rope cage hanging from an arch
+      deco.arch = this.add.sprite(left + 3, car.topY - 64, 'w3-arch', 0).setOrigin(0, 0).setDepth(1);
+      deco.plank = this.add.image(left, 0, 'w3-cage').setOrigin(0, 0).setScale(1.5).setDepth(1);
+      deco.offset = 13 - 60; // the cage floor is 40 rows down the art (x1.5)
+      deco.ropes = [left + 32];
+    }
+    this.w3cars.push(deco);
+  }
+
+  update(time, delta) {
+    super.update(time, delta);
+    this.syncDecor();
+    if (this.ended || this.respawning) return;
+
+    // Touch a statue: it lights up and becomes your checkpoint
+    for (const statue of this.statues) {
+      if (statue.reached) continue;
+      if (Math.abs(this.player.x - statue.x) < 24 && Math.abs(this.player.y - statue.y) < 24) {
+        statue.reached = true;
+        statue.image.setTexture('w3-judge-on');
+        this.checkpoint = { x: statue.x, y: statue.y };
+        this.checkpointText.setAlpha(1);
+        this.tweens.add({ targets: this.checkpointText, alpha: 0, delay: 900, duration: 500 });
+      }
+    }
+  }
+
+  // Keep Niko's elevator art on the moving planks, turn gears while they move, tip seesaws
+  syncDecor() {
+    if (!this.ropes) return;
+    this.ropes.clear();
+    this.ropes.lineStyle(2, LEVEL3_COLORS.rope);
+    for (const d of this.w3cars) {
+      const car = d.car;
+      const moving = car.moving !== 0;
+      d.plank.y = car.y + d.offset;
+      if (d.gear) {
+        d.gear.y = car.y + 2;
+        if (moving) d.gear.anims.play('w3-gear-turn', true);
+        else d.gear.anims.stop();
+      }
+      const spinner = d.wheel || d.arch;
+      if (spinner) {
+        if (moving) spinner.anims.play(d.wheel ? 'w3-wheel-turn' : 'w3-arch-move', true);
+        else spinner.anims.stop();
+        const ropeTop = spinner.y + (d.wheel ? 22 : 14);
+        for (const rx of d.ropes) this.ropes.lineBetween(rx, ropeTop, rx, d.plank.y + 2);
+      }
+    }
+    const body = this.player.body;
+    for (const s of this.seesaws) {
+      const on = Math.abs(this.player.x - s.x) < 22 && Math.abs(body.bottom - (s.y + TILE / 2)) < 4;
+      const want = on ? Phaser.Math.Clamp((this.player.x - s.x) / 22, -1, 1) * 0.25 : 0;
+      s.tilt += (want - s.tilt) * 0.15;
+      s.board.setRotation(s.tilt);
+    }
+  }
+
+  // Caught: go back to the last statue you touched (or restart if you haven't touched one)
+  endLevel(message, won) {
+    if (won || !this.checkpoint) return super.endLevel(message, won);
+    if (this.respawning || this.ended) return;
+    this.respawning = true;
+    this.cameras.main.shake(200, 0.008);
+    const note = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, message + '\nBack to the statue', {
+        ...FONT,
+        fontSize: '16px',
+        color: TEXT_COLORS.hotPink,
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(20);
+    this.player.body.reset(this.checkpoint.x, this.checkpoint.y);
+    this.oxygen = OXYGEN_MAX_SECONDS;
+    this.stamina = STAMINA_MAX;
+    this.predators.forEach((p) => this.resetPredator(p));
+    this.crates.getChildren().forEach((crate) => crate.body.reset(crate.startX, crate.startY));
+    this.time.delayedCall(1200, () => {
+      note.destroy();
+      this.respawning = false;
+    });
+  }
+}
