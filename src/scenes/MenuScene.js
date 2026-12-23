@@ -18,6 +18,7 @@ class MenuScene extends Phaser.Scene {
       { label: 'Tutorial', y: 164, action: () => this.scene.start('Tutorial') },
       { label: 'Continue', y: 186, action: null }, // Retesh: connect this to the save system
       { label: 'Controls', y: 208, action: () => this.scene.start('Controls') },
+      { label: 'Level 3', y: 230, action: () => this.scene.start('Level3') },
     ];
 
     this.items = this.options.map((option, i) => {
