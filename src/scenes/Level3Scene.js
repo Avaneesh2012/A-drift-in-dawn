@@ -20,7 +20,7 @@ const LEVEL3 = [
   '#........................====...=====..............#',
   '#..................................................#',
   '#...................C.....K...===...E....C.....V...#',
-  '############....###############################....#',
+  '############....####################################',
   '#..................................................#',
   '#..................................................#',
   '#............==============........................#',
@@ -36,7 +36,7 @@ const LEVEL3 = [
   '#...===...===......................................#',
   '#..............====..====..........................#',
   '#..................................V...............#',
-  '#..........................^...====....=...........#',
+  '#..........................^...=========...........#',
   '#........................................=====.....#',
   '#..................................................#',
   '#............................................======#',
@@ -47,12 +47,14 @@ const LEVEL3 = [
   '#................==..======........................#',
   '#......=.===.====...=======........................#',
   '#.P.........C.......E......V.........K......L..W...#',
-  '###########################....#####################',
+  '####################################################',
   '####################################################',
 ];
 
 // Column of each V -> which of Niko's elevators it looks like
 const LEVEL3_ELEVATORS = { 27: 'lift', 35: 'cage', 47: 'gear' };
+
+const LEVEL3_ZOOM = 2; // the camera shows the tower 2x bigger, following the player
 
 const LEVEL3_COLORS = {
   wall: 0x474d4d, // tower wall behind everything
@@ -100,7 +102,9 @@ class Level3Scene extends TestLevelScene {
     const w = this.rows[0].length * TILE;
     this.add.tileSprite(0, 0, w, this.worldHeight, 'w3-wall').setOrigin(0, 0).setDepth(-2);
     this.ground.getChildren().forEach((tile) => {
-      if (!tile.isPlank) tile.setTexture('w3-stone');
+      if (tile.isPlank) return;
+      const above = (this.rows[Math.floor(tile.y / TILE) - 1] || '')[Math.floor(tile.x / TILE)];
+      tile.setTexture(above === '#' ? 'w3-stone-in' : 'w3-stone'); // only the top of a wall gets the light edge
     });
 
     this.ropes = this.add.graphics().setDepth(0);
@@ -116,6 +120,35 @@ class Level3Scene extends TestLevelScene {
       .setDepth(10)
       .setAlpha(0);
     this.syncDecor();
+
+    // Camera: zoomed in on the player. The HUD gets its own camera so it stays the same size.
+    this.cameras.main.setZoom(LEVEL3_ZOOM);
+    this.uiCamera = this.cameras.add(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    this.sortCameras();
+    // Move the elevator art after the physics has moved the cars, so it never trails behind them
+    this.events.on('postupdate', this.syncDecor, this);
+    this.events.once('shutdown', () => this.events.off('postupdate', this.syncDecor, this));
+  }
+
+  // Each thing is drawn by one camera: the HUD (fixed on screen) by the UI camera, the world by the zoomed one
+  sortCameras() {
+    for (const obj of this.children.list) {
+      if (obj.cameraSorted) continue;
+      obj.cameraSorted = true;
+      if (obj.scrollFactorX === 0) this.cameras.main.ignore(obj);
+      else this.uiCamera.ignore(obj);
+    }
+  }
+
+  // Standing on an elevator's plank starts it, even where the floor under it is solid
+  markRiders() {
+    const now = this.time.now;
+    for (const car of this.elevators.getChildren()) {
+      const c = car.body;
+      const on = (b) => (b.blocked.down || b.touching.down) && Math.abs(b.bottom - c.top) <= 3 && b.right > c.left + 2 && b.left < c.right - 2;
+      if (on(this.player.body)) car.riddenAt = now;
+      for (const p of this.predators) if (p.ridingCar === car && on(p.body)) car.riddenAt = now;
+    }
   }
 
   // Plain textures drawn in code (the stone and the planks)
@@ -133,6 +166,12 @@ class Level3Scene extends TestLevelScene {
       g.fillStyle(C.stoneTop).fillRect(0, 0, TILE, 2);
       g.fillStyle(C.wallLine).fillRect(0, 8, TILE, 1).fillRect(7, 2, 1, 6).fillRect(12, 9, 1, 7);
       g.generateTexture('w3-stone', TILE, TILE);
+      g.clear();
+    }
+    if (!this.textures.exists('w3-stone-in')) {
+      g.fillStyle(C.stone).fillRect(0, 0, TILE, TILE);
+      g.fillStyle(C.wallLine).fillRect(0, 7, TILE, 1).fillRect(0, 15, TILE, 1).fillRect(5, 0, 1, 7).fillRect(11, 8, 1, 7);
+      g.generateTexture('w3-stone-in', TILE, TILE);
       g.clear();
     }
     if (!this.textures.exists('w3-plank')) {
@@ -165,8 +204,8 @@ class Level3Scene extends TestLevelScene {
       this.statues.push({ x, y, image, reached: false });
     } else if (cell === 'W') {
       const cx = x + TILE / 2;
-      const base = this.add.image(cx, y + TILE / 2, 'w3-sea').setOrigin(0.5, 1).setScale(ART_SCALE).setDepth(0.6);
-      const board = this.add.image(cx, base.y - base.displayHeight, 'w3-saw').setScale(ART_SCALE).setDepth(0.6);
+      const base = this.add.image(cx, y + TILE / 2, 'w3-sea').setOrigin(0.5, 1).setDepth(0.6);
+      const board = this.add.image(cx, base.y - base.displayHeight, 'w3-saw').setDepth(0.6);
       this.seesaws.push({ x: cx, y, board, tilt: 0 });
     }
   }
@@ -186,19 +225,19 @@ class Level3Scene extends TestLevelScene {
       const poleX = left + 32;
       const poleTop = car.topY - 24;
       deco.parts.push(this.add.tileSprite(poleX, poleTop, 4, car.bottomLevel - poleTop, 'w3-pole').setOrigin(0.5, 0).setDepth(0));
-      deco.plank = this.add.image(left, 0, 'w3-bcar').setOrigin(0, 0).setDepth(1);
-      deco.gear = this.add.sprite(poleX, 0, 'w3-gear', 0).setScale(1.4).setDepth(1.1);
+      deco.plank = this.add.image(left, 0, 'w3-bcar').setOrigin(0, 0).setDepth(0.9);
+      deco.gear = this.add.sprite(poleX, 0, 'w3-gear', 0).setScale(1.4).setDepth(0.95);
       deco.offset = 13 - 14; // plank top in the art is 14 rows down
     } else if (style === 'lift') {
       // A dome car on ropes from a pulley wheel
       deco.wheel = this.add.sprite(left + 32, car.topY - 44, 'w3-wheel', 0).setOrigin(0.5, 0).setDepth(1);
-      deco.plank = this.add.image(left + 3, 0, 'w3-liftcar').setOrigin(0, 0).setScale(1.03).setDepth(1);
+      deco.plank = this.add.image(left + 3, 0, 'w3-liftcar').setOrigin(0, 0).setScale(1.03).setDepth(0.9);
       deco.offset = 13 - 13;
       deco.ropes = [left + 32 - 13, left + 32 + 13];
     } else if (style === 'cage') {
       // A rope cage hanging from an arch
       deco.arch = this.add.sprite(left + 3, car.topY - 64, 'w3-arch', 0).setOrigin(0, 0).setDepth(1);
-      deco.plank = this.add.image(left, 0, 'w3-cage').setOrigin(0, 0).setScale(1.5).setDepth(1);
+      deco.plank = this.add.image(left, 0, 'w3-cage').setOrigin(0, 0).setScale(1.5).setDepth(0.9);
       deco.offset = 13 - 60; // the cage floor is 40 rows down the art (x1.5)
       deco.ropes = [left + 32];
     }
@@ -206,8 +245,9 @@ class Level3Scene extends TestLevelScene {
   }
 
   update(time, delta) {
+    if (!this.ended) this.markRiders();
     super.update(time, delta);
-    this.syncDecor();
+    this.sortCameras();
     if (this.ended || this.respawning) return;
 
     // Touch a statue: it lights up and becomes your checkpoint
@@ -247,8 +287,8 @@ class Level3Scene extends TestLevelScene {
     }
     const body = this.player.body;
     for (const s of this.seesaws) {
-      const on = Math.abs(this.player.x - s.x) < 22 && Math.abs(body.bottom - (s.y + TILE / 2)) < 4;
-      const want = on ? Phaser.Math.Clamp((this.player.x - s.x) / 22, -1, 1) * 0.25 : 0;
+      const on = Math.abs(this.player.x - s.x) < 40 && Math.abs(body.bottom - (s.y + TILE / 2)) < 4;
+      const want = on ? Phaser.Math.Clamp((this.player.x - s.x) / 40, -1, 1) * 0.2 : 0;
       s.tilt += (want - s.tilt) * 0.15;
       s.board.setRotation(s.tilt);
     }
