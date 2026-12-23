@@ -200,12 +200,12 @@ class Level3Scene extends TestLevelScene {
       plank.body.setSize(TILE, 6, false); // only the top of the tile is solid
       plank.body.setOffset(0, 0);
     } else if (cell === 'K') {
-      const image = this.add.image(x, y + TILE / 2, 'w3-judge').setOrigin(0.5, 1).setScale(0.4).setDepth(-1);
+      const image = this.add.image(x, y + TILE / 2, 'w3-judge').setOrigin(0.5, 1).setScale(ART_SCALE).setDepth(-1);
       this.statues.push({ x, y, image, reached: false });
     } else if (cell === 'W') {
       const cx = x + TILE / 2;
-      const base = this.add.image(cx, y + TILE / 2, 'w3-sea').setOrigin(0.5, 1).setDepth(0.6);
-      const board = this.add.image(cx, base.y - base.displayHeight, 'w3-saw').setDepth(0.6);
+      const base = this.add.image(cx, y + TILE / 2, 'w3-sea').setOrigin(0.5, 1).setScale(ART_SCALE).setDepth(0.6);
+      const board = this.add.image(cx, base.y - base.displayHeight, 'w3-saw').setScale(ART_SCALE).setDepth(0.6);
       this.seesaws.push({ x: cx, y, board, tilt: 0 });
     }
   }
@@ -287,8 +287,8 @@ class Level3Scene extends TestLevelScene {
     }
     const body = this.player.body;
     for (const s of this.seesaws) {
-      const on = Math.abs(this.player.x - s.x) < 40 && Math.abs(body.bottom - (s.y + TILE / 2)) < 4;
-      const want = on ? Phaser.Math.Clamp((this.player.x - s.x) / 40, -1, 1) * 0.2 : 0;
+      const on = Math.abs(this.player.x - s.x) < 22 && Math.abs(body.bottom - (s.y + TILE / 2)) < 4;
+      const want = on ? Phaser.Math.Clamp((this.player.x - s.x) / 22, -1, 1) * 0.25 : 0;
       s.tilt += (want - s.tilt) * 0.15;
       s.board.setRotation(s.tilt);
     }
