@@ -13,6 +13,7 @@
 //   ^  where an elevator stops at the top: same column as its V, in the row of the platform it reaches
 //   X  crumbling block: breaks soon after you stand on it, comes back a few seconds later
 //   T  thorns: touching them hurts
+//   f  plant (AK's World 1 plants): drawn in front of the player, you walk behind it
 // Edit the map to change the level. Keep every row the same length.
 // Water goes in the ground row, so you drop into it. Hiding underwater hides you completely.
 // Predators see in a cone in front of them (ground and crates block it) and smell all around
@@ -34,16 +35,16 @@ const TEST_LEVEL = [
   '........................................................................................................................',
   '........................................................................................................................',
   '.....................................................................................C..................................',
-  '....................................................................................CC..................................',
-  '......................................................###...###.............^...##########..########....................',
+  '....................................................................................CC..f......f........................',
+  '.................................................f....###...###.............^...##########..########....................',
   '.........................................####...###...............###.............................................D..S..',
-  '.................................E...........................................................................^...######.',
+  '............f...f................E...........................................................................^...######.',
   '.....^...##########.............####........................................................###.........................',
   '.......................................................................###..............................................',
   '........................................................................................................................',
-  '.......................###..............................................................###.....###.....................',
+  '.......................###.................................f............................###.....###.....................',
   '....................C...............................###...###...###...###...............................................',
-  '..P..V..............C.........L.........J...................................V.........E.............C........V..........',
+  '..P..V...f......f...C...f.....L....f....J...f...f...........................V....f....E.....f....f..C..f.....V......f..f',
   '#####....###~~####################################........................##....####~~##################....#....#######',
   '############################################....##........................##############################....############',
 ];
@@ -108,6 +109,7 @@ class TestLevelScene extends Phaser.Scene {
         else if (cell === 'C') this.makeCrate(x, y);
         else if (cell === 'L') this.makeLadder(x, y);
         else if (cell === 'J') this.makeSpring(x, y);
+        else if (cell === 'f') this.makePlant(x, y, c);
         else if (cell === 'V') this.makeElevator(c * TILE, (r + 1) * TILE, this.elevatorTopRow(r, c)); else this.makeExtra(cell, x, y, c, r);
       });
     });
@@ -407,6 +409,15 @@ class TestLevelScene extends Phaser.Scene {
 
   // True if a predator could stand on this map tile (ground, water or a crumbling block)
   solidChars() { return '#~X'; } makeExtra() {} // later levels add their own map letters
+
+  // A plant in the foreground: drawn in front of the player and predators, but it doesn't block anything.
+  // The column picks which of AK's three plants it is; each one sways on its own timing.
+  makePlant(x, y, column) {
+    const kind = column % 3;
+    const plant = this.add.sprite(x, y + TILE / 2, 'plants', kind).setOrigin(0.5, 1).setDepth(1.5);
+    plant.play({ key: 'plant-' + kind, startFrame: Math.floor(column / 3) % 4, delay: (column * 137) % 600 });
+    return plant;
+  }
   isSolid(column, row) {
     return this.solidTiles.has(`${column},${row}`);
   }
