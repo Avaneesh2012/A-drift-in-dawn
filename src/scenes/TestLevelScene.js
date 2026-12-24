@@ -328,7 +328,7 @@ class TestLevelScene extends Phaser.Scene {
   updateElevators(time) {
     for (const car of this.elevators.getChildren()) {
       const riding = time - car.riddenAt < 150;
-      if (!riding) car.waitForStepOff = false;
+      if (time - car.riddenAt > 400) car.waitForStepOff = false; // a little hop when it stops doesn't count as stepping off
       const wantTop = time - car.callTopAt < 250 || this.playerWaitingAt(car, car.topLevel);
       const wantBottom = time - car.callBottomAt < 250 || this.playerWaitingAt(car, car.bottomLevel);
       const lastUsed = Math.max(car.riddenAt, car.arrivedAt);
