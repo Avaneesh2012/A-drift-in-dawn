@@ -1,7 +1,7 @@
 // Level 3: the tower (World 3). Art and layout from Niko's "world 3 starter kit".
 // It plays like the test level, but you start again at the last statue you touched.
 // Map legend: see TestLevelScene.js, plus:
-//   =  gold plank (thin and solid)
+//   =  gold plank (thin: jump up through it from below, stand on top)
 //   K  statue checkpoint: touch it and you come back here if you get caught
 //   W  seesaw (tips toward you when you stand on it)
 // Elevators (V) look different depending on which column they are in (LEVEL3_ELEVATORS).
@@ -93,6 +93,7 @@ class Level3Scene extends TestLevelScene {
     this.statues = [];
     this.seesaws = [];
     this.w3cars = [];
+    this.hudBars = {}; // the scene object is reused on restart, so forget the old bars
     super.create();
     this.safeColumns = 8;
     this.checkpoint = null;
@@ -182,6 +183,11 @@ class Level3Scene extends TestLevelScene {
       g.generateTexture('w3-plank', TILE, TILE);
       g.clear();
     }
+    if (!this.textures.exists('w3-px')) {
+      g.fillStyle(0xffffff).fillRect(0, 0, 2, 2);
+      g.generateTexture('w3-px', 2, 2);
+      g.clear();
+    }
     g.destroy();
     const anim = (key, texture, frames, rate) => {
       if (!this.anims.exists(key))
@@ -199,6 +205,7 @@ class Level3Scene extends TestLevelScene {
       plank.isPlank = true;
       plank.body.setSize(TILE, 6, false); // only the top of the tile is solid
       plank.body.setOffset(0, 0);
+      plank.body.checkCollision.down = plank.body.checkCollision.left = plank.body.checkCollision.right = false; // one-way
     } else if (cell === 'K') {
       const image = this.add.image(x, y + TILE / 2, 'w3-judge').setOrigin(0.5, 1).setScale(ART_SCALE).setDepth(-1);
       this.statues.push({ x, y, image, reached: false });
@@ -292,6 +299,25 @@ class Level3Scene extends TestLevelScene {
       s.tilt += (want - s.tilt) * 0.15;
       s.board.setRotation(s.tilt);
     }
+  }
+
+  // HUD bars as tinted images instead of Graphics: with two cameras, Graphics bars
+  // could end up drawn underneath nearby planks
+  drawBar(y, fraction, fillColor) {
+    const width = 60;
+    let bar = this.hudBars[y];
+    if (!bar) {
+      const px = (x, top, w, h, color) =>
+        this.add.image(x, top, 'w3-px').setOrigin(0, 0).setDisplaySize(w, h).setTint(color).setScrollFactor(0).setDepth(10);
+      bar = {
+        frame: px(7, y - 1, width + 2, 7, COLORS.peach),
+        back: px(8, y, width, 5, COLORS.deepPurple),
+        fill: px(8, y, width, 5, fillColor),
+      };
+      this.hudBars[y] = bar;
+    }
+    bar.fill.setVisible(fraction > 0);
+    if (fraction > 0) bar.fill.setTint(fillColor).setDisplaySize(fraction * width, 5);
   }
 
   // Caught: go back to the last statue you touched (or restart if you haven't touched one)
