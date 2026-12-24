@@ -13,7 +13,7 @@
 //   ^  where an elevator stops at the top: same column as its V, in the row of the platform it reaches
 //   X  crumbling block: breaks soon after you stand on it, comes back a few seconds later
 //   T  thorns: touching them hurts
-//   f  plant (AK's World 1 plants): drawn in front of the player, you walk behind it
+//   f  plant (Angad's World 1 plants): drawn in front of the player, you walk behind it
 // Edit the map to change the level. Keep every row the same length.
 // Water goes in the ground row, so you drop into it. Hiding underwater hides you completely.
 // Predators see in a cone in front of them (ground and crates block it) and smell all around
@@ -83,6 +83,7 @@ class TestLevelScene extends Phaser.Scene {
     this.thorns = this.physics.add.staticGroup();
     this.crumbles = this.physics.add.staticGroup();
     this.crumbleAt = new Map(); // "column,row" -> crumbling block
+    this.plants = []; // foreground plants (they sway when you brush past)
     this.elevators = this.physics.add.group({ allowGravity: false, immovable: true });
     this.crates = this.physics.add.group();
     this.predatorGroup = this.physics.add.group();
@@ -410,12 +411,26 @@ class TestLevelScene extends Phaser.Scene {
   // True if a predator could stand on this map tile (ground, water or a crumbling block)
   solidChars() { return '#~X'; } makeExtra() {} // later levels add their own map letters
 
+  // Plants sway once when the player moves through them, then settle back
+  swayPlants() {
+    const body = this.player.body;
+    if (Math.abs(body.velocity.x) < 1 && Math.abs(body.velocity.y) < 1) return;
+    for (const plant of this.plants) {
+      if (plant.anims.isPlaying) continue;
+      const touching = Math.abs(plant.x - this.player.x) < 12 && body.bottom > plant.y - TILE && body.top < plant.y;
+      if (!touching) continue;
+      plant.play({ key: 'plant-' + plant.kind, repeat: 0, frameRate: 8 });
+      plant.once('animationcomplete', () => plant.setFrame(plant.kind));
+    }
+  }
+
   // A plant in the foreground: drawn in front of the player and predators, but it doesn't block anything.
-  // The column picks which of AK's three plants it is; each one sways on its own timing.
+  // The column picks which of Angad's three plants it is. It stays still until you move past it.
   makePlant(x, y, column) {
     const kind = column % 3;
     const plant = this.add.sprite(x, y + TILE / 2, 'plants', kind).setOrigin(0.5, 1).setDepth(1.5);
-    plant.play({ key: 'plant-' + kind, startFrame: Math.floor(column / 3) % 4, delay: (column * 137) % 600 });
+    plant.kind = kind;
+    this.plants.push(plant);
     return plant;
   }
   isSolid(column, row) {
@@ -440,6 +455,7 @@ class TestLevelScene extends Phaser.Scene {
 
     this.updateElevators(this.time.now);
     this.movePlayer(time, seconds);
+    this.swayPlants();
     if (this.ended) return; // drowned
     this.updatePredators();
     this.drawHud(time);
