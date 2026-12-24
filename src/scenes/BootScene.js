@@ -19,6 +19,11 @@ class BootScene extends Phaser.Scene {
     });
     this.load.image('elevator-top', SPRITES.elevatorTop.data);
     this.load.image('elevator-cable', SPRITES.elevatorCable.data);
+    // AK's World 1 plants
+    this.load.spritesheet('plants', SPRITES.plants.data, {
+      frameWidth: SPRITES.plants.width,
+      frameHeight: SPRITES.plants.height,
+    });
   }
 
   create() {
@@ -44,6 +49,16 @@ class BootScene extends Phaser.Scene {
       frames: this.anims.generateFrameNumbers('elevator', { frames: [1, 2, 3, 4] }),
       frameRate: 10,
       repeat: -1,
+    });
+
+    // Plants sway: plant 0 uses frames 0, 3, 6; plant 1 uses 1, 4, 7; plant 2 uses 2, 5, 8
+    [0, 1, 2].forEach((kind) => {
+      this.anims.create({
+        key: `plant-${kind}`,
+        frames: this.anims.generateFrameNumbers('plants', { frames: [kind, kind + 3, kind + 6, kind + 3] }),
+        frameRate: 3,
+        repeat: -1,
+      });
     });
 
     this.scene.start('Menu');
