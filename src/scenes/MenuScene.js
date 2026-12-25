@@ -10,7 +10,7 @@ class MenuScene extends Phaser.Scene {
     this.add.image(0, 0, 'menu-background').setOrigin(0, 0);
     this.add.image(266, 8, 'menu-title').setOrigin(0, 0);
     const cx = 358; // middle of the title
-    this.add.rectangle(cx, 177, 124, 118, COLORS.night, 0.6); // dark panel so the words show up on the hills
+    this.add.rectangle(cx, 166, 124, 96, COLORS.night, 0.6); // dark panel so the words show up on the hills
 
     // image: a designer's button sprite (otherwise the label is shown as text)
     // action: null means the button is not working yet
@@ -19,7 +19,6 @@ class MenuScene extends Phaser.Scene {
       { label: 'Tutorial', y: 158, action: () => this.scene.start('Tutorial') },
       { label: 'Continue', y: 180, action: null }, // Retesh: connect this to the save system
       { label: 'Controls', y: 202, action: () => this.scene.start('Controls') },
-      { label: 'Level 3', y: 224, action: () => this.scene.start('Level3') },
     ];
 
     this.items = this.options.map((option, i) => {
