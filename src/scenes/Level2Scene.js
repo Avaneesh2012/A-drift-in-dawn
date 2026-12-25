@@ -40,14 +40,15 @@ const LEVEL2 = [
 
 // Tuning (change these to make the level easier or harder)
 const LEVEL2_SPEED = 75; // how fast you walk (pixels per second)
-const LEVEL2_OIL_MAX = 30; // seconds of light in a full lamp
-const LEVEL2_OIL_CAN = 12; // seconds of oil in each can
-const LEVEL2_LIGHT_MAX = 84; // light radius with a full lamp (pixels)
+const LEVEL2_OIL_MAX = 20; // seconds of light in a full lamp
+const LEVEL2_OIL_CAN = 8; // seconds of oil in each can
+const LEVEL2_LIGHT_MAX = 96; // light radius with a full lamp (pixels)
 const LEVEL2_LIGHT_MIN = 30; // light radius when the lamp is almost empty
 const LEVEL2_LIGHT_OUT = 10; // just a glow once the oil is gone: the darkness can reach you
 const LEVEL2_LANTERN_LIGHT = 44; // light radius of a lantern post
 const LEVEL2_DARK_SPEED = 36; // how fast the darkness creeps toward you
 const LEVEL2_DARK_FLEE_SPEED = 80; // how fast it backs away from light
+const LEVEL2_ZOOM = 2; // the camera stays zoomed in on the player
 
 class Level2Scene extends Phaser.Scene {
   constructor() {
@@ -115,34 +116,51 @@ class Level2Scene extends Phaser.Scene {
     this.lockedTipShown = false;
 
     // The darkness: one dark screen with holes cut out where there is light
+    // (it covers exactly what the camera sees, and the eyes are drawn on top of it)
     if (this.textures.exists('w2-dark')) this.textures.remove('w2-dark');
     this.darkTexture = this.textures.createCanvas('w2-dark', GAME_WIDTH, GAME_HEIGHT);
-    this.add.image(0, 0, 'w2-dark').setOrigin(0, 0).setScrollFactor(0).setDepth(10);
+    this.darkImage = this.add.image(0, 0, 'w2-dark').setOrigin(0, 0).setDepth(10);
+    this.darkImage.setDisplaySize(GAME_WIDTH / LEVEL2_ZOOM, GAME_HEIGHT / LEVEL2_ZOOM);
 
-    // Camera: we move it ourselves each frame so the light lines up exactly with the player
+    // Cameras: the main one is zoomed in on the player (we move it ourselves each frame so the light
+    // lines up exactly). A second, unzoomed camera draws only the HUD and messages on top.
+    this.cameras.cameras.slice(1).forEach((c) => this.cameras.remove(c)); // left over from the last run
+    this.cameras.main.setZoom(LEVEL2_ZOOM);
     this.cameras.main.setBounds(0, 0, worldW, worldH);
+    this.uiCam = this.cameras.add(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    this.uiObjects = new Set();
 
     // Controls
     this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S');
     this.input.keyboard.on('keydown-ESC', () => this.scene.start('Menu'));
 
     // HUD
-    this.hud = this.add.graphics().setScrollFactor(0).setDepth(20);
-    this.add.text(72, 4, 'OIL', { ...FONT, color: TEXT_COLORS.salmon }).setScrollFactor(0).setDepth(20);
-    this.statusText = this.add
+    this.hud = this.ui(this.add.graphics().setScrollFactor(0).setDepth(20));
+    this.ui(this.add.text(72, 4, 'OIL', { ...FONT, color: TEXT_COLORS.salmon }).setScrollFactor(0).setDepth(20));
+    this.statusText = this.ui(this.add
       .text(GAME_WIDTH - 8, 6, '', { ...FONT, color: TEXT_COLORS.peach })
       .setOrigin(1, 0)
       .setScrollFactor(0)
-      .setDepth(20);
-    this.add
+      .setDepth(20));
+    this.ui(this.add
       .text(GAME_WIDTH - 8, GAME_HEIGHT - 4, 'LEVEL 2  Esc: leave', { ...FONT, color: TEXT_COLORS.peach })
       .setOrigin(1, 1)
       .setScrollFactor(0)
-      .setDepth(20);
+      .setDepth(20));
     this.showTip('Your lamp keeps the darkness back, but it burns oil. Grab oil cans. Find the crystal, then the exit.', 7000);
+
+    // The HUD camera skips everything in the world
+    this.uiCam.ignore(this.children.list.filter((o) => !this.uiObjects.has(o)));
 
     this.updateCamera();
     this.drawDarkness();
+  }
+
+  // Marks something as part of the HUD: drawn unzoomed by the HUD camera, not by the zoomed one
+  ui(obj) {
+    this.cameras.main.ignore(obj);
+    this.uiObjects.add(obj);
+    return obj;
   }
 
   // ---- Placeholder art drawn in code, in the game's palette ----
@@ -328,17 +346,17 @@ class Level2Scene extends Phaser.Scene {
     this.physics.pause();
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;
-    this.add.rectangle(cx, cy, GAME_WIDTH, GAME_HEIGHT, COLORS.night, 0.8).setScrollFactor(0).setDepth(30);
-    this.add
+    this.ui(this.add.rectangle(cx, cy, GAME_WIDTH, GAME_HEIGHT, COLORS.night, 0.8).setScrollFactor(0).setDepth(30));
+    this.ui(this.add
       .text(cx, cy - 16, 'LEVEL COMPLETE', { ...FONT, fontSize: '20px', color: TEXT_COLORS.peach })
       .setOrigin(0.5)
       .setScrollFactor(0)
-      .setDepth(31);
-    this.add
+      .setDepth(31));
+    this.ui(this.add
       .text(cx, cy + 14, 'Enter: next level      R: play again', { ...FONT, color: TEXT_COLORS.salmon })
       .setOrigin(0.5)
       .setScrollFactor(0)
-      .setDepth(31);
+      .setDepth(31));
     this.input.keyboard.once('keydown-ENTER', () => this.scene.start(this.nextLevel() || 'Menu'));
     this.input.keyboard.once('keydown-R', () => this.scene.restart());
   }
@@ -347,18 +365,18 @@ class Level2Scene extends Phaser.Scene {
     this.ended = true;
     this.player.setVelocity(0, 0);
     this.cameras.main.shake(250, 0.01);
-    this.add
+    this.ui(this.add
       .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'THE DARKNESS GOT YOU', { ...FONT, fontSize: '20px', color: TEXT_COLORS.hotPink })
       .setOrigin(0.5)
       .setScrollFactor(0)
-      .setDepth(31);
+      .setDepth(31));
     this.time.delayedCall(1200, () => this.scene.restart());
   }
 
   // ---- Text on screen ----
   showTip(text, ms) {
     if (this.tip) this.tip.destroy();
-    this.tip = this.add.container(GAME_WIDTH / 2, 56).setScrollFactor(0).setDepth(21);
+    this.tip = this.ui(this.add.container(GAME_WIDTH / 2, 56).setScrollFactor(0).setDepth(21));
     const label = this.add
       .text(0, 0, text, { ...FONT, color: TEXT_COLORS.peach, align: 'center', wordWrap: { width: GAME_WIDTH - 80 } })
       .setOrigin(0.5);
@@ -392,23 +410,30 @@ class Level2Scene extends Phaser.Scene {
   }
 
   // ---- Light and darkness ----
+  // Keeps the player in the middle of the zoomed-in view (stopping at the edges of the maze).
+  // viewX, viewY is the top-left corner of what the camera sees, in world pixels.
   updateCamera() {
-    const cam = this.cameras.main;
-    cam.scrollX = Phaser.Math.Clamp(Math.round(this.player.x - GAME_WIDTH / 2), 0, Math.max(0, this.worldW - GAME_WIDTH));
-    cam.scrollY = Phaser.Math.Clamp(Math.round(this.player.y - GAME_HEIGHT / 2), 0, Math.max(0, this.worldH - GAME_HEIGHT));
+    const z = LEVEL2_ZOOM;
+    const viewW = GAME_WIDTH / z;
+    const viewH = GAME_HEIGHT / z;
+    this.viewX = Math.round(Phaser.Math.Clamp(this.player.x - viewW / 2, 0, Math.max(0, this.worldW - viewW)) * z) / z;
+    this.viewY = Math.round(Phaser.Math.Clamp(this.player.y - viewH / 2, 0, Math.max(0, this.worldH - viewH)) * z) / z;
+    this.cameras.main.centerOn(this.viewX + viewW / 2, this.viewY + viewH / 2);
   }
 
   drawDarkness() {
     const ctx = this.darkTexture.context;
-    const cam = this.cameras.main;
+    const z = LEVEL2_ZOOM;
+    this.darkImage.setPosition(this.viewX, this.viewY);
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     ctx.fillStyle = 'rgba(37, 24, 48, 0.97)'; // the night colour, almost solid
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     ctx.globalCompositeOperation = 'destination-out';
-    const hole = (x, y, radius) => {
-      const sx = x - cam.scrollX;
-      const sy = y - cam.scrollY;
+    const hole = (x, y, worldRadius) => {
+      const sx = (x - this.viewX) * z; // the dark canvas is in screen pixels
+      const sy = (y - this.viewY) * z;
+      const radius = worldRadius * z;
       if (sx < -radius || sy < -radius || sx > GAME_WIDTH + radius || sy > GAME_HEIGHT + radius) return;
       const glow = ctx.createRadialGradient(sx, sy, radius * 0.5, sx, sy, radius);
       glow.addColorStop(0, 'rgba(0, 0, 0, 1)');
