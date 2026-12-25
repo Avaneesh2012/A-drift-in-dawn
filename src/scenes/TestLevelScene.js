@@ -14,6 +14,7 @@
 //   X  crumbling block: breaks soon after you stand on it, comes back a few seconds later
 //   T  thorns: touching them hurts
 //   f  plant (Angad's World 1 plants): drawn in front of the player, you walk behind it
+//   K  checkpoint: walk past it and you come back here if you get caught or fall (instead of restarting)
 // Edit the map to change the level. Keep every row the same length.
 // Water goes in the ground row, so you drop into it. Hiding underwater hides you completely.
 // Predators see in a cone in front of them (ground and crates block it) and smell all around
@@ -44,7 +45,7 @@ const TEST_LEVEL = [
   '........................................................................................................................',
   '.......................###.................................f............................###.....###.....................',
   '....................C...............................###...###...###...###...............................................',
-  '..P.....Lf......f...C...f.....L....f....J...f...f..............................L.f....E.....f....f..C..f........L...f..f',
+  '..P.....Lf......f...C...f.....L....f....J...f.K.f............................K.L.f....E.....f....f..C..f........L...f..f',
   '############~~####################################........................##########~~##################....############',
   '############################################....##........................##############################....############',
 ];
@@ -97,6 +98,9 @@ class TestLevelScene extends Phaser.Scene {
     this.thorns = this.physics.add.staticGroup();
     this.crumbles = this.physics.add.staticGroup();
     this.crumbleAt = new Map(); // "column,row" -> crumbling block
+    this.flags = []; // checkpoints (K on the map)
+    this.checkpoint = null; // where you come back after getting caught (null: restart the level)
+    this.respawning = false;
     this.plants = []; // foreground plants (they sway when you brush past)
     this.elevators = this.physics.add.group({ allowGravity: false, immovable: true });
     this.crates = this.physics.add.group();
@@ -487,7 +491,44 @@ class TestLevelScene extends Phaser.Scene {
   }
 
   // True if a predator could stand on this map tile (ground, water or a crumbling block)
-  solidChars() { return '#~X'; } makeExtra() {} // later levels add their own map letters
+  solidChars() { return '#~X'; }
+
+  // Map letters that only some levels use. Level 3 has its own (statues, scales...).
+  makeExtra(cell, x, y) {
+    if (cell === 'K') this.makeFlag(x, y);
+  }
+
+  // A checkpoint: a small lamp post that lights up when you walk past it
+  makeFlag(x, y) {
+    if (!this.textures.exists('checkpoint-off')) {
+      [['checkpoint-off', COLORS.purple], ['checkpoint-on', COLORS.hotPink]].forEach(([key, light]) => {
+        const g = this.make.graphics({ x: 0, y: 0, add: false });
+        g.fillStyle(COLORS.night).fillRect(4, 4, 2, 12);
+        g.fillStyle(light).fillRect(1, 0, 8, 5);
+        g.fillStyle(COLORS.peach).fillRect(3, 1, 2, 2);
+        g.generateTexture(key, 10, 16);
+        g.destroy();
+      });
+    }
+    const image = this.add.image(x, y, 'checkpoint-off').setDepth(0.5);
+    this.flags.push({ x, y, image, reached: false });
+  }
+
+  touchFlags() {
+    for (const flag of this.flags) {
+      if (flag.reached) continue;
+      if (Math.abs(this.player.x - flag.x) > 12 || Math.abs(this.player.y - flag.y) > 24) continue;
+      flag.reached = true;
+      flag.image.setTexture('checkpoint-on');
+      this.checkpoint = { x: flag.x, y: flag.y };
+      const note = this.add
+        .text(GAME_WIDTH / 2, 48, 'CHECKPOINT', { ...FONT, fontSize: '14px', color: TEXT_COLORS.peach })
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(10);
+      this.tweens.add({ targets: note, alpha: 0, delay: 900, duration: 500, onComplete: () => note.destroy() });
+    }
+  }
 
   // Plants sway once when the player moves through them, then settle back
   swayPlants() {
@@ -535,6 +576,7 @@ class TestLevelScene extends Phaser.Scene {
     this.updateElevators(this.time.now);
     this.movePlayer(time, seconds);
     this.swayPlants();
+    this.touchFlags();
     if (this.ended) return; // drowned
     this.updatePredators();
     this.drawHud(time);
@@ -758,7 +800,7 @@ class TestLevelScene extends Phaser.Scene {
     const found = this.navSearch(start.key, null);
     const choices = [];
     for (const [key, distance] of found.dist) {
-      if (distance < 4 || distance > 40) continue;
+      if (distance < Math.min(4, predator.homeRange) || distance > 40) continue; // (a small home range still lets it wander)
       const node = this.nav.get(key);
       if (!node.stand || node.car || node.c < this.safeColumns) continue;
       if (Math.abs(node.c * TILE + TILE / 2 - predator.startX) > predator.homeRange * TILE) continue;
@@ -1430,8 +1472,36 @@ class TestLevelScene extends Phaser.Scene {
     this.input.keyboard.once('keydown-R', () => this.scene.restart());
   }
 
-  // Shows a message, then restarts the level (caught or fell) or goes to the menu (won)
+  // Back to the last checkpoint: predators and crates go back to where they started
+  respawn(message) {
+    if (this.respawning || this.ended) return;
+    this.respawning = true;
+    this.cameras.main.shake(200, 0.008);
+    const note = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, [message, 'Back to the checkpoint'], {
+        ...FONT,
+        fontSize: '16px',
+        color: TEXT_COLORS.hotPink,
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(20);
+    this.player.body.reset(this.checkpoint.x, this.checkpoint.y);
+    this.oxygen = OXYGEN_MAX_SECONDS;
+    this.stamina = STAMINA_MAX;
+    this.predators.forEach((p) => this.resetPredator(p));
+    this.crates.getChildren().forEach((crate) => crate.body.reset(crate.startX, crate.startY));
+    this.time.delayedCall(1200, () => {
+      note.destroy();
+      this.respawning = false;
+    });
+  }
+
+  // Shows a message, then restarts the level (caught or fell) or goes to the menu (won).
+  // After a checkpoint, you go back to it instead of starting the whole level again.
   endLevel(message, won) {
+    if (!won && this.checkpoint) return this.respawn(message);
     if (this.ended) return;
     this.ended = true;
     this.player.setVelocity(0, 0);
