@@ -77,6 +77,10 @@ class Level3Scene extends TestLevelScene {
     return LEVEL3;
   }
 
+  climbArt() {
+    return 'ladder'; // the tower keeps Niko's ladder
+  }
+
   nextLevel() {
     return null; // last level so far: back to the menu
   }
