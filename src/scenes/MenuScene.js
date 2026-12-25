@@ -15,7 +15,7 @@ class MenuScene extends Phaser.Scene {
     // image: a designer's button sprite (otherwise the label is shown as text)
     // action: null means the button is not working yet
     this.options = [
-      { label: 'Start', image: 'start-button', y: 132, action: () => this.scene.start('TestLevel') },
+      { label: 'Start', image: 'start-button', y: 132, action: () => this.scene.start('Story', { part: 'intro' }) }, // the opening story, then Level 1
       { label: 'Tutorial', y: 158, action: () => this.scene.start('Tutorial') },
       { label: 'Continue', y: 180, action: null }, // Retesh: connect this to the save system
       { label: 'Controls', y: 202, action: () => this.scene.start('Controls') },
