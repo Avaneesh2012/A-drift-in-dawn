@@ -129,6 +129,11 @@ class TutorialScene extends TestLevelScene {
     });
   }
 
+  // The tutorial's door is just a door: no materials and no story scene
+  materialName() {
+    return null;
+  }
+
   reachDoor() {
     if (this.ended) return;
     this.ended = true;
