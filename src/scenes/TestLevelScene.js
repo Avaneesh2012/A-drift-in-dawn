@@ -54,6 +54,11 @@ class TestLevelScene extends Phaser.Scene {
     super(key || 'TestLevel');
   }
 
+  // The level that comes after this one (levels go in order: no skipping from the menu)
+  nextLevel() {
+    return 'Level3'; // change to 'Level2' once World 2 is built
+  }
+
   // The map this scene plays (the tutorial has its own)
   levelRows() {
     return TEST_LEVEL;
@@ -1334,11 +1339,11 @@ class TestLevelScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(31);
     this.add
-      .text(cx, cy + 14, 'Enter: menu      R: play again', { ...FONT, color: TEXT_COLORS.salmon })
+      .text(cx, cy + 14, this.nextLevel() ? 'Enter: next level      R: play again' : 'Enter: menu      R: play again', { ...FONT, color: TEXT_COLORS.salmon })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(31);
-    this.input.keyboard.once('keydown-ENTER', () => this.scene.start('Menu'));
+    this.input.keyboard.once('keydown-ENTER', () => this.scene.start(this.nextLevel() || 'Menu'));
     this.input.keyboard.once('keydown-R', () => this.scene.restart());
   }
 
