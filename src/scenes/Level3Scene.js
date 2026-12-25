@@ -4,6 +4,7 @@
 //   =  gold plank (thin: jump up through it from below, stand on top)
 //   K  statue checkpoint: touch it and you come back here if you get caught
 //   W  seesaw (tips toward you when you stand on it)
+//   B  scale: push a block onto it to power the nearest lift on the same floor (the lift won't move until then)
 // Elevators (V) look different depending on which column they are in (LEVEL3_ELEVATORS).
 
 const LEVEL3 = [
@@ -46,7 +47,7 @@ const LEVEL3 = [
   '#........................==........................#',
   '#................==..======........................#',
   '#......=.===.====...=======........................#',
-  '#.P.........C.......E......V.........K......L..W...#',
+  '#.P.........C.......E...B..V.........K......L..W...#',
   '####################################################',
   '####################################################',
 ];
@@ -82,7 +83,15 @@ class Level3Scene extends TestLevelScene {
   }
 
   nextLevel() {
-    return null; // last level so far: back to the menu
+    return null; // last level: the ending story, then the menu
+  }
+
+  storyAfter() {
+    return 'ending';
+  }
+
+  materialName() {
+    return 'hull plating';
   }
 
   // Planks count as ground for walking, jumping and the predators' map
@@ -101,6 +110,7 @@ class Level3Scene extends TestLevelScene {
     this.statues = [];
     this.seesaws = [];
     this.w3cars = [];
+    this.scales = [];
     this.hudBars = {}; // the scene object is reused on restart, so forget the old bars
     super.create();
     this.safeColumns = 8;
@@ -115,6 +125,8 @@ class Level3Scene extends TestLevelScene {
       const above = (this.rows[Math.floor(tile.y / TILE) - 1] || '')[Math.floor(tile.x / TILE)];
       tile.setTexture(above === '#' ? 'w3-stone-in' : 'w3-stone'); // only the top of a wall gets the light edge
     });
+
+    this.linkScales();
 
     this.ropes = this.add.graphics().setDepth(0);
     this.add
@@ -191,11 +203,6 @@ class Level3Scene extends TestLevelScene {
       g.generateTexture('w3-plank', TILE, TILE);
       g.clear();
     }
-    if (!this.textures.exists('w3-px')) {
-      g.fillStyle(0xffffff).fillRect(0, 0, 2, 2);
-      g.generateTexture('w3-px', 2, 2);
-      g.clear();
-    }
     g.destroy();
     const anim = (key, texture, frames, rate) => {
       if (!this.anims.exists(key))
@@ -217,6 +224,8 @@ class Level3Scene extends TestLevelScene {
     } else if (cell === 'K') {
       const image = this.add.image(x, y + TILE / 2, 'w3-judge').setOrigin(0.5, 1).setScale(ART_SCALE).setDepth(-1);
       this.statues.push({ x, y, image, reached: false });
+    } else if (cell === 'B') {
+      this.scales.push({ x, floorY: y + TILE / 2, loaded: false, car: null, gfx: this.add.graphics().setDepth(0.7) });
     } else if (cell === 'W') {
       const cx = x + TILE / 2;
       const base = this.add.image(cx, y + TILE / 2, 'w3-sea').setOrigin(0.5, 1).setScale(ART_SCALE).setDepth(0.6);
@@ -259,11 +268,76 @@ class Level3Scene extends TestLevelScene {
     this.w3cars.push(deco);
   }
 
+  // Each scale powers the nearest lift on the same floor
+  linkScales() {
+    for (const s of this.scales) {
+      let best = null;
+      for (const car of this.elevators.getChildren()) {
+        if (Math.abs(car.bottomLevel - s.floorY) > 4) continue;
+        if (!best || Math.abs(car.x + 32 - s.x) < Math.abs(best.x + 32 - s.x)) best = car;
+      }
+      s.car = best;
+      if (best) best.scale = s;
+      this.drawScale(s);
+    }
+  }
+
+  // A crate sitting on the scale powers its lift. Without one, the lift ignores riders and calls.
+  updateScales() {
+    for (const s of this.scales) {
+      const loaded = this.crates.getChildren().some((c) => Math.abs(c.x - s.x) < 12 && Math.abs(c.body.bottom - s.floorY) < 4);
+      if (loaded !== s.loaded) {
+        s.loaded = loaded;
+        this.drawScale(s);
+        if (loaded) {
+          this.checkpointText.setText('LIFT POWERED').setAlpha(1);
+          this.tweens.add({ targets: this.checkpointText, alpha: 0, delay: 900, duration: 500, onComplete: () => this.checkpointText.setText('CHECKPOINT') });
+        }
+      }
+      if (!loaded && s.car) {
+        s.car.riddenAt = -Infinity;
+        s.car.callTopAt = -Infinity;
+      }
+    }
+  }
+
+  playerWaitingAt(car, level) {
+    if (car.scale && !car.scale.loaded) return false;
+    return super.playerWaitingAt(car, level);
+  }
+
+  // The scale's pan (it sinks when loaded), a wire along the floor, and a lamp by the lift
+  drawScale(s) {
+    const g = s.gfx;
+    const C = LEVEL3_COLORS;
+    const lampX = s.car ? s.car.x - 4 : s.x + 20;
+    g.clear();
+    g.fillStyle(C.stone).fillRect(s.x - 2, s.floorY - 6, 4, 6);
+    g.fillStyle(C.plankEnd).fillRect(s.x - 10, s.floorY - (s.loaded ? 3 : 7), 20, 1);
+    g.fillStyle(C.plank).fillRect(s.x - 10, s.floorY - (s.loaded ? 5 : 9), 20, 2);
+    g.lineStyle(1, s.loaded ? COLORS.peach : C.plankEnd).lineBetween(s.x + 10, s.floorY - 1, lampX, s.floorY - 1);
+    g.fillStyle(C.stone).fillRect(lampX - 1, s.floorY - 14, 3, 14);
+    g.fillStyle(s.loaded ? COLORS.peach : COLORS.hotPink).fillCircle(lampX + 0.5, s.floorY - 16, 3);
+  }
+
   update(time, delta) {
-    if (!this.ended) this.markRiders();
+    if (!this.ended) {
+      this.markRiders();
+      this.updateScales();
+    }
     super.update(time, delta);
     this.sortCameras();
     if (this.ended || this.respawning) return;
+
+    // Standing at a lift that has no power: say how to power it
+    for (const s of this.scales) {
+      const car = s.car;
+      if (!car || s.loaded) continue;
+      const b = this.player.body;
+      if (b.right > car.x - 8 && b.left < car.x + 72 && Math.abs(b.bottom - car.y - 13) < 6) {
+        this.statusText.setText('PUSH A BLOCK ONTO THE SCALE');
+      }
+    }
 
     // Touch a statue: it lights up and becomes your checkpoint
     for (const statue of this.statues) {
