@@ -6,25 +6,26 @@ class MenuScene extends Phaser.Scene {
   }
 
   create() {
-    const cx = GAME_WIDTH / 2;
-
-    this.add.text(cx, 64, 'A DRIFT IN DAWN', { ...FONT, fontSize: '24px', color: TEXT_COLORS.hotPink }).setOrigin(0.5);
-    this.add.text(cx, 90, 'placeholder build', { ...FONT, color: TEXT_COLORS.magenta }).setOrigin(0.5);
+    // Niko's title screen art: the scene behind, his title on the right, the menu under it
+    this.add.image(0, 0, 'menu-background').setOrigin(0, 0);
+    this.add.image(266, 8, 'menu-title').setOrigin(0, 0);
+    const cx = 358; // middle of the title
+    this.add.rectangle(cx, 177, 124, 118, COLORS.night, 0.6); // dark panel so the words show up on the hills
 
     // image: a designer's button sprite (otherwise the label is shown as text)
     // action: null means the button is not working yet
     this.options = [
-      { label: 'Start', image: 'start-button', y: 136, action: () => this.scene.start('TestLevel') },
-      { label: 'Tutorial', y: 164, action: () => this.scene.start('Tutorial') },
-      { label: 'Continue', y: 186, action: null }, // Retesh: connect this to the save system
-      { label: 'Controls', y: 208, action: () => this.scene.start('Controls') },
-      { label: 'Level 3', y: 230, action: () => this.scene.start('Level3') },
+      { label: 'Start', image: 'start-button', y: 132, action: () => this.scene.start('TestLevel') },
+      { label: 'Tutorial', y: 158, action: () => this.scene.start('Tutorial') },
+      { label: 'Continue', y: 180, action: null }, // Retesh: connect this to the save system
+      { label: 'Controls', y: 202, action: () => this.scene.start('Controls') },
+      { label: 'Level 3', y: 224, action: () => this.scene.start('Level3') },
     ];
 
     this.items = this.options.map((option, i) => {
       const item = option.image
         ? this.add.image(cx, option.y, option.image)
-        : this.add.text(cx, option.y, option.label, { ...FONT, fontSize: '14px' }).setOrigin(0.5);
+        : this.add.text(cx, option.y, option.label, { ...FONT, fontSize: '14px', stroke: TEXT_COLORS.night, strokeThickness: 3 }).setOrigin(0.5);
       return item
         .setInteractive({ useHandCursor: true })
         .on('pointerover', () => this.select(i))
@@ -32,7 +33,7 @@ class MenuScene extends Phaser.Scene {
     });
 
     // Arrows on both sides of the selected button
-    const arrowStyle = { ...FONT, fontSize: '14px', color: TEXT_COLORS.hotPink };
+    const arrowStyle = { ...FONT, fontSize: '14px', color: TEXT_COLORS.hotPink, stroke: TEXT_COLORS.night, strokeThickness: 3 };
     this.leftArrow = this.add.text(0, 0, '>', arrowStyle).setOrigin(1, 0.5);
     this.rightArrow = this.add.text(0, 0, '<', arrowStyle).setOrigin(0, 0.5);
 
