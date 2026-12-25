@@ -56,14 +56,14 @@ const STAMINA_REGEN_HIDDEN = 35; // per second while hiding underwater
 // Sneaking: you can only sneak for a few seconds at a time
 const SNEAK_MAX_SECONDS = 3; // a full sneak meter lasts this long
 const SNEAK_REFILL_RATE = 1; // seconds of sneak refilled per second when you're not sneaking
-const SNEAK_COOLDOWN_MS = 2000; // if the meter runs out, you can't sneak again for this long
+const SNEAK_COOLDOWN_MS = 4000; // if the meter runs out, you can't sneak again for this long
 
 // Oxygen: you can only stay underwater for so long
 const OXYGEN_MAX_SECONDS = 8; // run out and you drown
 const OXYGEN_REFILL_RATE = 3; // refills 3x faster than it drains once you're out of the water
 
 // Predators
-const PREDATOR_SPEED = 30;
+const PREDATOR_SPEED = 20; // walking pace (the player walks at 80)
 const SCENT_RANGE = 80; // they smell you if you get this close (pixels), unless ground is in the way
 const SCENT_RANGE_SNEAK = 40; // sneaking halves it
 const VISION_RANGE = 96; // they see you this far ahead (6 tiles), unless ground or a crate blocks the view
