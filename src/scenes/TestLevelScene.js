@@ -1243,7 +1243,7 @@ class TestLevelScene extends Phaser.Scene {
       p.x = tx;
       p.setVelocityX(0);
       const gap = toBottom - body.bottom;
-      const climbSpeed = CLIMB_SPEED * (p.state === 'chase' ? 1.5 : 1);
+      const climbSpeed = PREDATOR_CLIMB_SPEED * (p.state === 'chase' ? 1.5 : 1);
       const passed = body.velocity.y !== 0 && Math.sign(gap) !== Math.sign(body.velocity.y);
       if (Math.abs(gap) <= 3 || passed) {
         p.setVelocityY(0);
