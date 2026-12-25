@@ -156,7 +156,7 @@ class Level2Scene extends Phaser.Scene {
       .setOrigin(1, 1)
       .setScrollFactor(0)
       .setDepth(20));
-    this.showTip("Your ship's lights keep the darkness away. Out in the maze, only your oil lamp does. Find the fuel crystal at the end, and grab oil cans on the way.", 7000);
+    this.showTip("Your ship's lights keep the darkness away. Out in the maze, only your oil lamp does. It saves oil in the light of the ship or a lantern. Find the fuel crystal at the end, and grab oil cans on the way.", 7000);
 
     // The HUD camera skips everything in the world
     this.uiCam.ignore(this.children.list.filter((o) => !this.uiObjects.has(o)));
@@ -479,8 +479,9 @@ class Level2Scene extends Phaser.Scene {
     this.player.setVelocity(vx * LEVEL2_SPEED, vy * LEVEL2_SPEED);
     if (vx) this.player.setFlipX(vx < 0);
 
-    // The lamp burns oil, and the light shrinks as it runs low (it flickers when nearly empty)
-    this.oil = Math.max(0, this.oil - seconds);
+    // The lamp burns oil, and the light shrinks as it runs low (it flickers when nearly empty).
+    // Standing in the light of the ship or a lantern post saves oil.
+    if (!this.inLanternLight(this.player.x, this.player.y)) this.oil = Math.max(0, this.oil - seconds);
     const fraction = this.oil / LEVEL2_OIL_MAX;
     let target = this.oil > 0 ? LEVEL2_LIGHT_MIN + (LEVEL2_LIGHT_MAX - LEVEL2_LIGHT_MIN) * fraction : LEVEL2_LIGHT_OUT;
     if (this.oil > 0 && fraction < 0.25) target += Math.sin(time / 45) * 3;
