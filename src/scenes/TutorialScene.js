@@ -66,17 +66,17 @@ class TutorialScene extends TestLevelScene {
 
     // The tip box under the meters
     this.add
-      .rectangle(GAME_WIDTH / 2, 58, GAME_WIDTH - 40, 30, COLORS.night, 0.85)
+      .rectangle(GAME_WIDTH / 2, 60, GAME_WIDTH - 40, 34, COLORS.night, 0.85)
       .setStrokeStyle(1, COLORS.magenta)
       .setScrollFactor(0)
       .setDepth(10);
     this.tipText = this.add
-      .text(GAME_WIDTH / 2, 58, '', { ...FONT, color: TEXT_COLORS.peach, align: 'center', wordWrap: { width: GAME_WIDTH - 56 } })
+      .text(GAME_WIDTH / 2, 60, '', { ...FONT, color: TEXT_COLORS.peach, align: 'center', wordWrap: { width: GAME_WIDTH - 80 } })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(11);
     this.add
-      .text(GAME_WIDTH - 8, GAME_HEIGHT - 4, 'TUTORIAL   Esc: leave', { ...FONT, color: TEXT_COLORS.magenta })
+      .text(GAME_WIDTH - 8, GAME_HEIGHT - 4, 'TUTORIAL   Esc: leave', { ...FONT, color: TEXT_COLORS.peach })
       .setOrigin(1, 1)
       .setScrollFactor(0)
       .setDepth(10);
