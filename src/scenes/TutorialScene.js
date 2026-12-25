@@ -33,7 +33,7 @@ const TUTORIAL_TIPS = [
   { column: 0, checkpoint: [2, 13], text: 'Move with the Arrow keys or A / D' },
   { column: 8, checkpoint: [8, 13], text: 'Jump with Up, W or Space' },
   { column: 18, checkpoint: [18, 13], text: 'Jump over the gaps. For the long one, hold Shift to sprint, then jump' },
-  { column: 34, checkpoint: [34, 13], text: 'Hold Up on the ladder to climb it. Walk off at the top' },
+  { column: 34, checkpoint: [34, 13], text: 'Hold Up on the vine to climb it. Walk off at the top' },
   { column: 48, checkpoint: [48, 13], text: 'Land on the spring to bounce up high' },
   { column: 63, checkpoint: [63, 13], text: 'Walk into the crate to push it to the wall. Stand on it to climb over' },
   { column: 73, checkpoint: [73, 13], text: 'Step onto the elevator to ride it. Stand next to one to call it' },
