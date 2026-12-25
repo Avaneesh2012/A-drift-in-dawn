@@ -36,16 +36,16 @@ const TEST_LEVEL = [
   '........................................................................................................................',
   '.....................................................................................C..................................',
   '....................................................................................CC..f......f........................',
-  '.................................................f....###...###.............^...##########..########....................',
+  '.................................................f....###...###................^##########..########....................',
   '.........................................####...###...............###.............................................D..S..',
-  '............f...f................E...........................................................................^...######.',
-  '.....^...##########.............####........................................................###.........................',
+  '............f...f................E..............................................................................^######.',
+  '........^##########.............####........................................................###.........................',
   '.......................................................................###..............................................',
   '........................................................................................................................',
   '.......................###.................................f............................###.....###.....................',
   '....................C...............................###...###...###...###...............................................',
-  '..P..V...f......f...C...f.....L....f....J...f...f...........................V....f....E.....f....f..C..f.....V......f..f',
-  '#####....###~~####################################........................##....####~~##################....#....#######',
+  '..P.....Lf......f...C...f.....L....f....J...f...f..............................L.f....E.....f....f..C..f........L...f..f',
+  '############~~####################################........................##########~~##################....############',
   '############################################....##........................##############################....############',
 ];
 
@@ -113,7 +113,7 @@ class TestLevelScene extends Phaser.Scene {
         else if (cell === 'S') this.predators.push(this.makePredator(x, y, true));
         else if (cell === 'P') start = { x, y };
         else if (cell === 'C') this.makeCrate(x, y);
-        else if (cell === 'L') this.makeLadder(x, y);
+        else if (cell === 'L') this.makeLadder(x, y, this.elevatorTopRow(r, c));
         else if (cell === 'J') this.makeSpring(x, y);
         else if (cell === 'f') this.makePlant(x, y, c);
         else if (cell === 'V') this.makeElevator(c * TILE, (r + 1) * TILE, this.elevatorTopRow(r, c)); else this.makeExtra(cell, x, y, c, r);
@@ -151,6 +151,11 @@ class TestLevelScene extends Phaser.Scene {
     this.physics.add.collider(this.predatorGroup, this.ground);
     this.physics.add.collider(this.predatorGroup, this.water);
     this.physics.add.collider(this.predatorGroup, this.crumbles); // only the player's weight breaks them
+    // Crates are solid to predators too (they hop over them), but only the player can push one
+    this.physics.add.collider(this.predatorGroup, this.crates, null, (predator, crate) => {
+      crate.body.immovable = true; // just for this bump; update() lets the player push it again
+      return true;
+    });
 
     // Crumbling blocks break a moment after you stand on them
     this.physics.add.collider(this.player, this.crumbles, (player, block) => {
@@ -231,12 +236,40 @@ class TestLevelScene extends Phaser.Scene {
     crate.startY = y;
   }
 
-  makeLadder(x, y) {
+  // Something to climb: a vine in World 1 and the tutorial, Niko's ladder in Level 3.
+  // It reaches up to the ^ above it in the same column (or 8 tiles if there isn't one).
+  makeLadder(x, y, topRow) {
     const bottom = y + TILE / 2;
-    const height = TILE * 8; // reaches just above the high platform
-    const ladder = this.ladders.create(x, bottom - height / 2, 'ladder');
-    ladder.setDisplaySize(SPRITES.ladder.width * ART_SCALE, height).setDepth(0);
+    const height = topRow === null ? TILE * 8 : bottom - topRow * TILE;
+    let ladder;
+    if (this.climbArt() === 'vine') {
+      ladder = this.ladders.create(x, bottom - height / 2, this.vineTexture(height)).setDepth(0);
+    } else {
+      ladder = this.ladders.create(x, bottom - height / 2, 'ladder');
+      ladder.setDisplaySize(SPRITES.ladder.width * ART_SCALE, height).setDepth(0);
+    }
     ladder.refreshBody(); // static bodies need this after resizing
+  }
+
+  climbArt() {
+    return 'vine'; // World 1 is a jungle
+  }
+
+  // A vine drawn in code, in the colours of Angad's World 1 plants, as tall as it needs to be
+  vineTexture(height) {
+    const key = 'vine-' + height;
+    if (this.textures.exists(key)) return key;
+    const g = this.make.graphics({ x: 0, y: 0, add: false });
+    const wave = [0, 0, 1, 1, 1, 1, 0, 0, 0, 0, -1, -1, -1, -1, 0, 0];
+    g.fillStyle(0x804270);
+    for (let y = 0; y < height; y++) g.fillRect(5 + wave[y % 16], y, 2, 1); // the stem
+    for (let y = 0; y + 16 <= height; y += 16) {
+      g.fillStyle(0xf2a67b).fillRect(8, y + 2, 3, 2).fillRect(1, y + 10, 3, 2); // leaves
+      g.fillStyle(0x522d60).fillRect(10, y + 3, 1, 1).fillRect(1, y + 11, 1, 1);
+    }
+    g.generateTexture(key, 12, height);
+    g.destroy();
+    return key;
   }
 
   makeSpring(x, y) {
@@ -470,6 +503,7 @@ class TestLevelScene extends Phaser.Scene {
 
   update(time, delta) {
     if (this.ended) return;
+    this.crates.getChildren().forEach((crate) => (crate.body.immovable = false));
     const seconds = delta / 1000;
 
     this.updateElevators(this.time.now);
@@ -898,7 +932,8 @@ class TestLevelScene extends Phaser.Scene {
     rows.forEach((row, r) => {
       [...row].forEach((cell, c) => {
         if (cell !== 'L') return;
-        for (let k = r - 8; k <= r; k++) if (k >= 0 && !blocks(c, k)) ladderCells.add(this.navKey(c, k));
+        const top = this.elevatorTopRow(r, c); // same reach as makeLadder
+        for (let k = top === null ? r - 8 : top - 1; k <= r; k++) if (k >= 0 && !blocks(c, k)) ladderCells.add(this.navKey(c, k));
       });
     });
 
