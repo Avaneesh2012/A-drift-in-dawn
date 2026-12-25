@@ -120,6 +120,20 @@ class TestLevelScene extends Phaser.Scene {
       });
     });
 
+    // Ground is made of separate blocks. Turn off the edges where two blocks touch, so you slide
+    // down a wall instead of catching on the line between two blocks
+    const isWall = (c, r) => this.wallTiles.has(c + ',' + r);
+    this.ground.getChildren().forEach((tile) => {
+      if (tile.isPlank) return;
+      const c = Math.floor(tile.x / TILE);
+      const r = Math.floor(tile.y / TILE);
+      const faces = tile.body.checkCollision;
+      faces.up = !isWall(c, r - 1);
+      faces.down = !isWall(c, r + 1);
+      faces.left = !isWall(c - 1, r);
+      faces.right = !isWall(c + 1, r);
+    });
+
     // Player
     this.player = this.physics.add.sprite(start.x, start.y, 'player').setDepth(1);
     this.player.setCollideWorldBounds(true);
