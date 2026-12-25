@@ -2,20 +2,20 @@
 // Seen from above. A living darkness fills the maze and is afraid of light. Your lamp keeps it back,
 // but the lamp burns oil: as the oil runs low the light shrinks and the darkness creeps closer.
 // If the lamp goes out, the darkness gets you and the level restarts.
-// Find the crystal (the resource), then the exit.
+// You start at your crashed ship. Find the fuel crystal at the end of the maze, then take the shortcut back.
 //
 // Map legend (each character is one 16x16 tile):
 //   #  wall          .  floor        P  player start
-//   R  crystal (the resource)        D  exit (opens once you have the crystal)
+//   R  fuel crystal (the materials)  X  hidden shortcut back to the ship (opens once you have the crystal)
 //   O  oil can (refills the lamp)    L  lantern post (a safe light the darkness won't enter)
-//   K  living darkness (starts here and hunts you through the maze)
+//   K  living darkness (starts here)  S  your crashed ship: its lights keep the darkness away
 
 const LEVEL2 = [
   '########################################',
-  '#P.#.......O......#...................D#',
+  '#P.#.......O......#....................#',
   '#..#..............#...K................#',
   '#..####..#..#######..#######..####..#..#',
-  '#.....#..#....................#.O...#..#',
+  '#..S..#..#....................#.O...#..#',
   '#.....#..#....L...............#.....#..#',
   '####..#..####..####..#######..#..####..#',
   '#..#..#..#.....#....O.........#..#..#..#',
@@ -34,7 +34,7 @@ const LEVEL2 = [
   '#..#..#K.......#.......L...#.....#.....#',
   '#..####..####..#..#######..####..#..#..#',
   '#.......O...#...........#....O...#...R.#',
-  '#...........#...........#........#K....#',
+  '#...........#...........#........#K...X#',
   '########################################',
 ];
 
@@ -46,6 +46,7 @@ const LEVEL2_LIGHT_MAX = 96; // light radius with a full lamp (pixels)
 const LEVEL2_LIGHT_MIN = 30; // light radius when the lamp is almost empty
 const LEVEL2_LIGHT_OUT = 10; // just a glow once the oil is gone: the darkness can reach you
 const LEVEL2_LANTERN_LIGHT = 44; // light radius of a lantern post
+const LEVEL2_SHIP_LIGHT = 60; // light radius of your ship's lights at the start
 const LEVEL2_DARK_SPEED = 36; // how fast the darkness creeps toward you
 const LEVEL2_DARK_FLEE_SPEED = 80; // how fast it backs away from light
 const LEVEL2_ZOOM = 2; // the camera stays zoomed in on the player
@@ -55,9 +56,13 @@ class Level2Scene extends Phaser.Scene {
     super('Level2');
   }
 
-  // The level that comes after this one
+  // The level that comes after this one (a story scene plays in between)
   nextLevel() {
     return 'Level3';
+  }
+
+  storyAfter() {
+    return 'world3';
   }
 
   create() {
@@ -88,9 +93,12 @@ class Level2Scene extends Phaser.Scene {
         else if (cell === 'O') this.oilCans.create(x, y, 'w2-oil');
         else if (cell === 'L') {
           this.add.image(x, y, 'w2-lantern').setDepth(1);
-          this.lanterns.push({ x, y });
+          this.lanterns.push({ x, y, r: LEVEL2_LANTERN_LIGHT });
+        } else if (cell === 'S') {
+          this.add.image(x, y, 'w2-ship').setDepth(1);
+          this.lanterns.push({ x, y, r: LEVEL2_SHIP_LIGHT }); // the darkness shrinks away from the ship's lights
         } else if (cell === 'R') this.crystal = this.physics.add.staticImage(x, y, 'w2-crystal').setDepth(1);
-        else if (cell === 'D') this.exit = this.physics.add.staticImage(x, y, 'w2-exit').setDepth(1);
+        else if (cell === 'X') this.shortcut = this.physics.add.staticImage(x, y, 'w2-exit').setDepth(1);
         else if (cell === 'K') this.darkness.push(this.makeDarkness(c, r));
       });
     });
@@ -102,7 +110,8 @@ class Level2Scene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.walls);
     this.physics.add.overlap(this.player, this.oilCans, (player, can) => this.pickUpOil(can));
     this.physics.add.overlap(this.player, this.crystal, () => this.pickUpCrystal());
-    this.physics.add.overlap(this.player, this.exit, () => this.reachExit());
+    this.physics.add.overlap(this.player, this.shortcut, () => this.reachExit());
+    this.shortcut.disableBody(true, true); // hidden until you have the crystal
 
     // State
     this.oil = LEVEL2_OIL_MAX;
@@ -147,7 +156,7 @@ class Level2Scene extends Phaser.Scene {
       .setOrigin(1, 1)
       .setScrollFactor(0)
       .setDepth(20));
-    this.showTip('Your lamp keeps the darkness back, but it burns oil. Grab oil cans. Find the crystal, then the exit.', 7000);
+    this.showTip("Your ship's lights keep the darkness away. Out in the maze, only your oil lamp does. Find the fuel crystal at the end, and grab oil cans on the way.", 7000);
 
     // The HUD camera skips everything in the world
     this.uiCam.ignore(this.children.list.filter((o) => !this.uiObjects.has(o)));
@@ -200,6 +209,12 @@ class Level2Scene extends Phaser.Scene {
       g.lineStyle(1, COLORS.salmon).strokeRect(1.5, 1.5, 13, 13);
       g.fillStyle(COLORS.salmon).fillRect(7, 4, 2, 8).fillRect(4, 7, 8, 2);
     });
+    make('w2-ship', 32, 16, (g) => {
+      g.fillStyle(COLORS.purple).fillTriangle(4, 1, 12, 5, 4, 5).fillTriangle(4, 15, 12, 11, 4, 11);
+      g.fillStyle(COLORS.peach).fillRect(4, 5, 20, 6).fillTriangle(24, 5, 31, 8, 24, 11);
+      g.fillStyle(COLORS.hotPink).fillRect(20, 6, 4, 3);
+      g.fillStyle(COLORS.white).fillRect(29, 7, 2, 2).fillRect(6, 7, 2, 2); // its lights
+    });
     make('w2-dark-body', TILE, TILE, (g) => {
       g.fillStyle(COLORS.night).fillCircle(8, 8, 8);
     });
@@ -219,7 +234,7 @@ class Level2Scene extends Phaser.Scene {
   }
 
   inLanternLight(x, y, pad = 0) {
-    return this.lanterns.some((l) => Phaser.Math.Distance.Between(x, y, l.x, l.y) < LEVEL2_LANTERN_LIGHT + pad);
+    return this.lanterns.some((l) => Phaser.Math.Distance.Between(x, y, l.x, l.y) < l.r + pad);
   }
 
   // Walking distance from the player to every floor tile (so the darkness follows the corridors)
@@ -332,16 +347,12 @@ class Level2Scene extends Phaser.Scene {
     this.hasCrystal = true;
     this.crystal.disableBody(true, true);
     this.cameras.main.flash(200, 237, 86, 177);
-    this.showTip('You got the crystal! Now find the exit.', 4000);
+    this.shortcut.enableBody(false, 0, 0, true, true);
+    this.showTip('You got the fuel crystal! A hidden shortcut back to your ship just opened next to it.', 4000);
   }
 
   reachExit() {
-    if (this.ended) return;
-    if (!this.hasCrystal) {
-      if (!this.lockedTipShown) this.showTip('The exit is sealed. Find the crystal first.', 3000);
-      this.lockedTipShown = true;
-      return;
-    }
+    if (this.ended || !this.hasCrystal) return;
     this.ended = true;
     this.physics.pause();
     const cx = GAME_WIDTH / 2;
@@ -353,11 +364,16 @@ class Level2Scene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(31));
     this.ui(this.add
-      .text(cx, cy + 14, 'Enter: next level      R: play again', { ...FONT, color: TEXT_COLORS.salmon })
+      .text(cx, cy + 6, 'Got the fuel crystal, and took the shortcut back to the ship.', { ...FONT, color: TEXT_COLORS.peach })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(31));
-    this.input.keyboard.once('keydown-ENTER', () => this.scene.start(this.nextLevel() || 'Menu'));
+    this.ui(this.add
+      .text(cx, cy + 24, 'Enter: continue      R: play again', { ...FONT, color: TEXT_COLORS.salmon })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(31));
+    this.input.keyboard.once('keydown-ENTER', () => this.scene.start('Story', { part: this.storyAfter() }));
     this.input.keyboard.once('keydown-R', () => this.scene.restart());
   }
 
@@ -402,7 +418,7 @@ class Level2Scene extends Phaser.Scene {
     this.hud.fillStyle(low ? COLORS.hotPink : COLORS.salmon, 1).fillRect(8, 8, fraction * width, 5);
     this.hud.lineStyle(1, COLORS.peach, 1).strokeRect(7.5, 7.5, width + 1, 6);
 
-    let status = this.hasCrystal ? 'CRYSTAL: GOT IT' : 'CRYSTAL: FIND IT';
+    let status = this.hasCrystal ? 'TAKE THE SHORTCUT BACK' : 'FUEL CRYSTAL: FIND IT';
     if (this.oil <= 0) status = 'YOUR LAMP WENT OUT!';
     else if (low) status = 'LOW OIL - HURRY!';
     if (this.flashUntil > this.time.now) status = this.flashText;
@@ -443,7 +459,7 @@ class Level2Scene extends Phaser.Scene {
     };
     hole(this.player.x, this.player.y, this.lightRadius);
     const flicker = Math.sin(this.time.now / 120) * 1.5;
-    for (const l of this.lanterns) hole(l.x, l.y, LEVEL2_LANTERN_LIGHT + flicker);
+    for (const l of this.lanterns) hole(l.x, l.y, l.r + flicker);
     ctx.globalCompositeOperation = 'source-over';
     this.darkTexture.refresh();
   }
