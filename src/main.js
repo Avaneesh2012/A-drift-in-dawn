@@ -18,7 +18,7 @@ const config = {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [BootScene, MenuScene, ControlsScene, TestLevelScene, TutorialScene, Level3Scene],
+  scene: [BootScene, MenuScene, ControlsScene, TestLevelScene, TutorialScene, Level2Scene, Level3Scene],
 };
 
 new Phaser.Game(config);
