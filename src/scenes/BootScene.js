@@ -9,6 +9,8 @@ class BootScene extends Phaser.Scene {
     this.load.image('crate', SPRITES.crate.data);
     this.load.image('ladder', SPRITES.ladder.data);
     this.load.image('start-button', SPRITES.startButton.data);
+    this.load.image('menu-background', SPRITES.menuBackground.data); // Niko's title screen
+    this.load.image('menu-title', SPRITES.menuTitle.data);
     this.load.spritesheet('spring', SPRITES.spring.data, {
       frameWidth: SPRITES.spring.width,
       frameHeight: SPRITES.spring.height,
@@ -19,7 +21,7 @@ class BootScene extends Phaser.Scene {
     });
     this.load.image('elevator-top', SPRITES.elevatorTop.data);
     this.load.image('elevator-cable', SPRITES.elevatorCable.data);
-    // AK's World 1 plants
+    // Angad's World 1 plants
     this.load.spritesheet('plants', SPRITES.plants.data, {
       frameWidth: SPRITES.plants.width,
       frameHeight: SPRITES.plants.height,
