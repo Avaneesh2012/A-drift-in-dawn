@@ -77,6 +77,10 @@ class Level3Scene extends TestLevelScene {
     return LEVEL3;
   }
 
+  nextLevel() {
+    return null; // last level so far: back to the menu
+  }
+
   // Planks count as ground for walking, jumping and the predators' map
   solidChars() {
     return '#~X=';
