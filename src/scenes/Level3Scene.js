@@ -277,7 +277,7 @@ class Level3Scene extends TestLevelScene {
         if (!best || Math.abs(car.x + 32 - s.x) < Math.abs(best.x + 32 - s.x)) best = car;
       }
       s.car = best;
-      if (best) best.scale = s;
+      if (best) best.powerScale = s; // not "scale": Phaser sprites already use that name for their size
       this.drawScale(s);
     }
   }
@@ -302,7 +302,7 @@ class Level3Scene extends TestLevelScene {
   }
 
   playerWaitingAt(car, level) {
-    if (car.scale && !car.scale.loaded) return false;
+    if (car.powerScale && !car.powerScale.loaded) return false;
     return super.playerWaitingAt(car, level);
   }
 
