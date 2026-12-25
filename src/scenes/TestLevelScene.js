@@ -56,7 +56,7 @@ class TestLevelScene extends Phaser.Scene {
 
   // The level that comes after this one (levels go in order: no skipping from the menu)
   nextLevel() {
-    return 'Level3'; // change to 'Level2' once World 2 is built
+    return 'Level2'; // World 2: the Labyrinth
   }
 
   // The map this scene plays (the tutorial has its own)
