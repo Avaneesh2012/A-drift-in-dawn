@@ -30,7 +30,7 @@ const TEXT_COLORS = {
 };
 
 // Placeholder font until the designers make a pixel font
-const FONT = { fontFamily: 'monospace', fontSize: '10px', color: TEXT_COLORS.peach };
+const FONT = { fontFamily: 'monospace', fontSize: '10px', color: TEXT_COLORS.peach, stroke: TEXT_COLORS.night, strokeThickness: 2 }; // dark outline so words show up on any background
 
 // Player movement (pixels per second)
 const GRAVITY = 600;
