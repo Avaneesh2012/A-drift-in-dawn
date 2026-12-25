@@ -73,6 +73,7 @@ class StoryScene extends Phaser.Scene {
     this.part = STORY[(data && data.part) || 'intro'] || STORY.intro;
     this.pageIndex = -1;
     this.artName = null;
+    this.leaving = false; // the scene object is reused, so reset this every time
     this.artObjects = [];
     this.makeTextures();
 
