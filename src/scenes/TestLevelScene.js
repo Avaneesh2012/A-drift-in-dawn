@@ -970,7 +970,7 @@ class TestLevelScene extends Phaser.Scene {
           }
         }
         // Jump: up to 3 tiles across a gap, up to 3 tiles up, with room overhead
-        if (n.car) continue;
+        if (n.car || !n.stand) continue; // no jumping off partway up a vine or ladder
         for (let d = 1; d <= 4; d++) {
           for (let dy = -3; dy <= 3; dy++) {
             if (d === 1 && dy >= 0) continue; // walking or dropping does these
