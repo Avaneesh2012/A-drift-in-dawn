@@ -301,23 +301,34 @@ class Level3Scene extends TestLevelScene {
     }
   }
 
-  // HUD bars as tinted images instead of Graphics: with two cameras, Graphics bars
+  // A solid-colour bar image of exactly this size (no scaling or tint, so it looks the same on every computer)
+  barTexture(color, w, h) {
+    const key = 'w3-bar-' + color.toString(16) + '-' + w + 'x' + h;
+    if (!this.textures.exists(key)) {
+      const g = this.make.graphics({ x: 0, y: 0, add: false });
+      g.fillStyle(color).fillRect(0, 0, w, h);
+      g.generateTexture(key, w, h);
+      g.destroy();
+    }
+    return key;
+  }
+
+  // HUD bars as images instead of Graphics: with two cameras, Graphics bars
   // could end up drawn underneath nearby planks
   drawBar(y, fraction, fillColor) {
     const width = 60;
     let bar = this.hudBars[y];
     if (!bar) {
-      const px = (x, top, w, h, color) =>
-        this.add.image(x, top, 'w3-px').setOrigin(0, 0).setDisplaySize(w, h).setTint(color).setScrollFactor(0).setDepth(10);
+      const img = (x, top, key) => this.add.image(x, top, key).setOrigin(0, 0).setScrollFactor(0).setDepth(10);
       bar = {
-        frame: px(7, y - 1, width + 2, 7, COLORS.peach),
-        back: px(8, y, width, 5, COLORS.deepPurple),
-        fill: px(8, y, width, 5, fillColor),
+        frame: img(7, y - 1, this.barTexture(COLORS.peach, width + 2, 7)),
+        back: img(8, y, this.barTexture(COLORS.deepPurple, width, 5)),
+        fill: img(8, y, this.barTexture(fillColor, width, 5)),
       };
       this.hudBars[y] = bar;
     }
     bar.fill.setVisible(fraction > 0);
-    if (fraction > 0) bar.fill.setTint(fillColor).setDisplaySize(fraction * width, 5);
+    if (fraction > 0) bar.fill.setTexture(this.barTexture(fillColor, width, 5)).setCrop(0, 0, Math.ceil(fraction * width), 5);
   }
 
   // Caught: go back to the last statue you touched (or restart if you haven't touched one)
