@@ -59,6 +59,15 @@ class TestLevelScene extends Phaser.Scene {
     return 'Level2'; // World 2: the Labyrinth
   }
 
+  // The story scene that plays after this level (see StoryScene.js), and what MC finds at the end
+  storyAfter() {
+    return 'world2';
+  }
+
+  materialName() {
+    return 'engine part';
+  }
+
   // The map this scene plays (the tutorial has its own)
   levelRows() {
     return TEST_LEVEL;
@@ -108,7 +117,7 @@ class TestLevelScene extends Phaser.Scene {
         else if (cell === '~') this.water.create(x, y, 'water').setDepth(2).setAlpha(0.85); // drawn in front of the player
         else if (cell === 'X') this.makeCrumble(x, y, c, r);
         else if (cell === 'T') this.makeThorns(x, y);
-        else if (cell === 'D') this.doors.create(x, y - TILE / 2, 'door');
+        else if (cell === 'D') this.makeDoor(x, y);
         else if (cell === 'E') this.predators.push(this.makePredator(x, y, false));
         else if (cell === 'S') this.predators.push(this.makePredator(x, y, true));
         else if (cell === 'P') start = { x, y };
@@ -225,6 +234,23 @@ class TestLevelScene extends Phaser.Scene {
       .setOrigin(1, 0)
       .setScrollFactor(0)
       .setDepth(10);
+  }
+
+  // The end of the level: the materials MC came for, floating over the hidden shortcut back to the start
+  makeDoor(x, y) {
+    this.doors.create(x, y - TILE / 2, 'door');
+    if (!this.materialName()) return;
+    if (!this.textures.exists('material')) {
+      const g = this.make.graphics({ x: 0, y: 0, add: false });
+      g.fillStyle(COLORS.night).fillCircle(6, 6, 6);
+      g.fillStyle(COLORS.hotPink).fillCircle(6, 6, 5);
+      g.fillStyle(COLORS.peach).fillRect(2, 5, 8, 2).fillRect(5, 2, 2, 8);
+      g.fillStyle(COLORS.white).fillRect(4, 3, 1, 1);
+      g.generateTexture('material', 12, 12);
+      g.destroy();
+    }
+    const item = this.add.image(x, y - TILE * 2, 'material').setDepth(1);
+    this.tweens.add({ targets: item, y: item.y - 3, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
   // x, y is the center of the map tile. Objects sit on the bottom of their tile.
@@ -1388,11 +1414,19 @@ class TestLevelScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(31);
     this.add
-      .text(cx, cy + 14, this.nextLevel() ? 'Enter: next level      R: play again' : 'Enter: menu      R: play again', { ...FONT, color: TEXT_COLORS.salmon })
+      .text(cx, cy + 6, 'Got the ' + this.materialName() + ', and found a hidden shortcut back to the ship.', { ...FONT, color: TEXT_COLORS.peach })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(31);
-    this.input.keyboard.once('keydown-ENTER', () => this.scene.start(this.nextLevel() || 'Menu'));
+    this.add
+      .text(cx, cy + 24, 'Enter: continue      R: play again', { ...FONT, color: TEXT_COLORS.salmon })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(31);
+    this.input.keyboard.once('keydown-ENTER', () => {
+      if (this.storyAfter()) this.scene.start('Story', { part: this.storyAfter() });
+      else this.scene.start(this.nextLevel() || 'Menu');
+    });
     this.input.keyboard.once('keydown-R', () => this.scene.restart());
   }
 
