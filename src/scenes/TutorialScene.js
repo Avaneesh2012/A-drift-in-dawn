@@ -57,6 +57,11 @@ class TutorialScene extends TestLevelScene {
     return { homeRange: 7, turnMs: 3000 }; // stay near home (the last one walks back and forth over the pool), turn a bit slower
   }
 
+  // The tutorial keeps the whole room in view
+  cameraZoom() {
+    return 1;
+  }
+
   create() {
     super.create();
     this.safeColumns = 0;
