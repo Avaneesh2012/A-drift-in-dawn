@@ -178,7 +178,10 @@ class Level2Scene extends Phaser.Scene {
     this.input.keyboard.on('keydown-ESC', () => this.scene.start('Menu'));
     this.input.keyboard.on('keydown-R', () => {
       if (this.ended) return; // after the level, R plays again instead
-      this.blocks.getChildren().forEach((b) => b.body.reset(b.startX, b.startY));
+      this.blocks.getChildren().forEach((b) => {
+        b.body.reset(b.startX, b.startY);
+        b.body.immovable = false;
+      });
       this.flashStatus('BLOCKS RESET');
     });
 
@@ -405,6 +408,12 @@ class Level2Scene extends Phaser.Scene {
 
   updatePuzzles() {
     for (const plate of this.plates) {
+      // A block pushed onto a plate clicks into place and stays there (R puts the blocks back)
+      for (const b of this.blocks.getChildren()) {
+        if (b.body.immovable || Math.abs(b.x - plate.x) >= LEVEL2_PLATE_REACH || Math.abs(b.y - plate.y) >= LEVEL2_PLATE_REACH) continue;
+        b.body.reset(plate.x, plate.y);
+        b.body.immovable = true;
+      }
       plate.down = this.platePressed(plate);
       plate.image.setScale(plate.down ? 0.8 : 1);
     }
