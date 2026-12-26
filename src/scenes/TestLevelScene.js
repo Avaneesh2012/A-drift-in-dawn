@@ -189,8 +189,8 @@ class TestLevelScene extends Phaser.Scene {
     this.shipSpot = null;
     if (this.materialName()) {
       makeRocketTexture(this); // drawn in AsteroidScene.js
-      this.shipSpot = { x: start.x, y: start.y };
-      this.add.image(start.x + 8, start.y + TILE / 2, 'rocket').setOrigin(0.5, 1).setAngle(-6).setDepth(0.2);
+      this.shipSpot = { x: start.x + 40, y: start.y }; // parked just right of the start, so MC isn't hidden inside it
+      this.add.image(this.shipSpot.x, start.y + TILE / 2, 'rocket').setOrigin(0.5, 1).setAngle(-6).setDepth(0.2);
       this.repairBar = this.add.graphics().setDepth(5);
     }
 
@@ -1511,8 +1511,8 @@ class TestLevelScene extends Phaser.Scene {
     this.physics.pause();
     this.cameras.main.fadeOut(400, 37, 24, 48);
     this.cameras.main.once('camerafadeoutcomplete', () => {
-      this.player.body.reset(this.shipSpot.x + 24, this.shipSpot.y);
-      this.checkpoint = { x: this.shipSpot.x + 24, y: this.shipSpot.y }; // caught now: back to the ship
+      this.player.body.reset(this.shipSpot.x - 40, this.shipSpot.y);
+      this.checkpoint = { x: this.shipSpot.x - 40, y: this.shipSpot.y }; // caught now: back to the ship
       this.predators.forEach((p) => this.resetPredator(p));
       this.physics.resume();
       this.cameras.main.fadeIn(400, 37, 24, 48);
