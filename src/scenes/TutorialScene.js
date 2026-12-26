@@ -41,7 +41,7 @@ const TUTORIAL_TIPS = [
   { column: 97, checkpoint: [97, 13], text: 'Up close they smell you. Hold Down or S to sneak: they see and smell less. When it looks away, sneak to the hole' },
   { column: 104, checkpoint: [106, 16], text: 'Ground blocks sight and smell. Climb out at the end of the tunnel' },
   { column: 137, checkpoint: [137, 13], text: "Drop into the water to hide: predators can't see or smell you there. Let it walk over you, then go. Watch your OXYGEN bar" },
-  { column: 153, checkpoint: null, text: 'Reach the door to finish!' },
+  { column: 153, checkpoint: null, text: 'Touch the glowing block to finish!' },
 ];
 
 class TutorialScene extends TestLevelScene {
