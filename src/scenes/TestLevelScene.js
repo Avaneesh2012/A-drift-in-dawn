@@ -787,7 +787,7 @@ class TestLevelScene extends Phaser.Scene {
 
       // Caught: it touched you while you weren't hidden
       const pb = this.player.body.center;
-      const touching = Math.abs(pb.x - predator.body.center.x) < 13 && Math.abs(pb.y - predator.body.center.y) < 17;
+      const touching = Math.abs(pb.x - predator.body.center.x) < 15 && Math.abs(pb.y - predator.body.center.y) < 17;
       if (!this.hidden && !TEST_MODE && touching) {
         this.endLevel('IT CAUGHT YOU!', false);
         return;
