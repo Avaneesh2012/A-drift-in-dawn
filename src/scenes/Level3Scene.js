@@ -146,23 +146,14 @@ class Level3Scene extends TestLevelScene {
       .setAlpha(0);
     this.syncDecor();
 
-    // Camera: zoomed in on the player. The HUD gets its own camera so it stays the same size.
-    this.cameras.main.setZoom(LEVEL3_ZOOM);
-    this.uiCamera = this.cameras.add(0, 0, GAME_WIDTH, GAME_HEIGHT);
     this.sortCameras();
     // Move the elevator art after the physics has moved the cars, so it never trails behind them
     this.events.on('postupdate', this.syncDecor, this);
     this.events.once('shutdown', () => this.events.off('postupdate', this.syncDecor, this));
   }
 
-  // Each thing is drawn by one camera: the HUD (fixed on screen) by the UI camera, the world by the zoomed one
-  sortCameras() {
-    for (const obj of this.children.list) {
-      if (obj.cameraSorted) continue;
-      obj.cameraSorted = true;
-      if (obj.scrollFactorX === 0) this.cameras.main.ignore(obj);
-      else this.uiCamera.ignore(obj);
-    }
+  cameraZoom() {
+    return LEVEL3_ZOOM;
   }
 
   // Standing on an elevator's plank starts it, even where the floor under it is solid
