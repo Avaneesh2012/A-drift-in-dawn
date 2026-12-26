@@ -94,6 +94,10 @@ class Level3Scene extends TestLevelScene {
     return 'hull plating';
   }
 
+  shortcutHome() {
+    return true; // the tower is tall: grabbing the plating takes you straight back down to the ship
+  }
+
   // Planks count as ground for walking, jumping and the predators' map
   solidChars() {
     return '#~X=';
