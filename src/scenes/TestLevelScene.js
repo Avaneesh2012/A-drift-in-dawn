@@ -154,6 +154,15 @@ class TestLevelScene extends Phaser.Scene {
     this.physics.add.overlap(this.player, this.doors, () => this.reachDoor());
     this.physics.resume(); // in case the last run ended paused at the door
 
+    // Your rocket, parked where you start: bring the part back here and repair it
+    this.shipSpot = null;
+    if (this.materialName()) {
+      makeRocketTexture(this); // drawn in AsteroidScene.js
+      this.shipSpot = { x: start.x, y: start.y };
+      this.add.image(start.x + 8, start.y + TILE / 2, 'rocket').setOrigin(0.5, 1).setAngle(-6).setDepth(0.2);
+      this.repairBar = this.add.graphics().setDepth(5);
+    }
+
     // Crates: fall onto the ground, the player can push them and stand on them
     this.physics.add.collider(this.crates, this.ground);
     this.physics.add.collider(this.crates, this.crates);
@@ -200,7 +209,7 @@ class TestLevelScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.15, 0.15);
 
     // Controls
-    this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,SHIFT');
+    this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,SHIFT,E');
     this.input.keyboard.on('keydown-ESC', () => this.scene.start('Menu'));
 
     // Jump: remember when a jump key was pressed, so even very quick taps count
@@ -222,6 +231,8 @@ class TestLevelScene extends Phaser.Scene {
     this.chased = false;
     this.ended = false;
     this.playerNode = null;
+    this.hasPart = false; // picked up the part at the door
+    this.repair = 0; // how much of the ship is repaired (0 to 1)
 
     // Drawing layers
     this.visionCones = this.add.graphics().setDepth(0.5); // under the predators, over the ground
@@ -254,6 +265,7 @@ class TestLevelScene extends Phaser.Scene {
       g.destroy();
     }
     const item = this.add.image(x, y - TILE * 2, 'material').setDepth(1);
+    this.materialItem = item;
     this.tweens.add({ targets: item, y: item.y - 3, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
@@ -580,6 +592,7 @@ class TestLevelScene extends Phaser.Scene {
     if (this.ended) return; // drowned
     this.updatePredators();
     this.drawHud(time);
+    this.updateRepair(seconds);
 
     if (this.player.y > this.worldHeight + TILE * 2) {
       this.endLevel('YOU FELL', false);
@@ -1439,8 +1452,46 @@ class TestLevelScene extends Phaser.Scene {
     this.statusText.setText(status);
   }
 
-  // Reached the door: freeze everything and wait for the player to choose what's next
+  // Reached the door: grab the part, and the hidden shortcut takes you back to your ship
   reachDoor() {
+    if (this.ended || this.hasPart) return;
+    if (!this.shipSpot) return this.finishLevel();
+    this.hasPart = true;
+    if (this.materialItem) this.materialItem.setVisible(false);
+    this.physics.pause();
+    this.cameras.main.fadeOut(400, 37, 24, 48);
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+      this.player.body.reset(this.shipSpot.x + 24, this.shipSpot.y);
+      this.checkpoint = { x: this.shipSpot.x + 24, y: this.shipSpot.y }; // caught now: back to the ship
+      this.predators.forEach((p) => this.resetPredator(p));
+      this.physics.resume();
+      this.cameras.main.fadeIn(400, 37, 24, 48);
+      const note = this.add
+        .text(GAME_WIDTH / 2, 48, 'Got the ' + this.materialName() + '! Hold E at your ship to repair it.', { ...FONT, color: TEXT_COLORS.peach })
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(10);
+      this.tweens.add({ targets: note, alpha: 0, delay: 3500, duration: 500, onComplete: () => note.destroy() });
+    });
+  }
+
+  // Back at the ship with the part: hold E to repair it (a bar fills up over the ship)
+  updateRepair(seconds) {
+    if (!this.shipSpot || !this.hasPart || this.ended) return;
+    this.repairBar.clear();
+    if (Math.abs(this.player.x - this.shipSpot.x) > 48 || Math.abs(this.player.y - this.shipSpot.y) > 24) return;
+    this.statusText.setText('HOLD E TO REPAIR THE SHIP');
+    if (this.keys.E.isDown) this.repair += seconds / SHIP_REPAIR_SECONDS;
+    const x = this.shipSpot.x - 12;
+    const y = this.shipSpot.y - 36;
+    this.repairBar.fillStyle(COLORS.deepPurple).fillRect(x, y, 40, 4);
+    this.repairBar.fillStyle(COLORS.hotPink).fillRect(x, y, 40 * Math.min(1, this.repair), 4);
+    this.repairBar.lineStyle(1, COLORS.peach).strokeRect(x - 0.5, y - 0.5, 41, 5);
+    if (this.repair >= 1) this.finishLevel();
+  }
+
+  // The ship is repaired (or the tutorial's door): freeze everything and wait for the player to choose what's next
+  finishLevel() {
     if (this.ended) return;
     this.ended = true;
     this.physics.pause();
@@ -1456,7 +1507,7 @@ class TestLevelScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(31);
     this.add
-      .text(cx, cy + 6, 'Got the ' + this.materialName() + ', and found a hidden shortcut back to the ship.', { ...FONT, color: TEXT_COLORS.peach })
+      .text(cx, cy + 6, 'Got the ' + this.materialName() + ', took the shortcut back, and repaired the ship.', { ...FONT, color: TEXT_COLORS.peach })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(31);
