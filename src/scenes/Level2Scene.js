@@ -7,41 +7,54 @@
 // Map legend (each character is one 16x16 tile):
 //   #  wall          .  floor        P  player start
 //   R  fuel crystal (the materials): bring it back to the ship
-//   O  oil can (refills the lamp)    L  lantern post (a safe light the darkness won't enter)
+//   L  lantern post (a safe light the darkness won't enter; standing in it tops up your lamp)
+//   B  stone block (push it)         a, b  pressure plate: opens the sliding door with the same colour
+//   1, 2  sliding door (1 opens when plate a is pressed, 2 when BOTH b plates are pressed)
 //   K  living darkness (starts here)  S  your crashed ship: its lights keep the darkness away
 
 const LEVEL2 = [
-  '########################################',
-  '#P.#.......O......#....................#',
-  '#..#..............#...K................#',
-  '#..####..#..#######..#######..####..#..#',
-  '#..S..#..#....................#.O...#..#',
-  '#.....#..#....L...............#.....#..#',
-  '####..#..####..####..#######..#..####..#',
-  '#..#..#..#.....#....O.........#..#..#..#',
-  '#..#..#..#.....#..............#..#..#..#',
-  '#..#..#..#..#..#..####..#..#..#..#..#..#',
-  '#..#........#.....#........#.....#....O#',
-  '#..#........#.....#........#.L...#.....#',
-  '#..#..#############..##########..#..####',
-  '#....O...#........#....................#',
-  '#........#........#K...................#',
-  '#..#..#..#..#..#######..#..##########..#',
-  '#..#........#....O...#.....#........#..#',
-  '#..#.......L#........#.....#.......L#..#',
-  '#..#..##########..#..#######..####..#..#',
-  '#..#..#........#...........#.....#.....#',
-  '#..#..#K.......#.......L...#.....#.....#',
-  '#..####..####..#..#######..####..#..#..#',
-  '#.......O...#...........#....O...#...R.#',
-  '#...........#...........#........#K....#',
-  '########################################',
+  '##########################################################',
+  '#...S.............#....................#K....#........#..#',
+  '#.......P.........#.........L..........#.....#........#..#',
+  '#..####..#..#######..#############..#..#..#..####..#..#..#',
+  '#.....#..#....................#.....#..#..#.......L#.....#',
+  '#.....#..#....................#.....#..#..#........#.....#',
+  '####..#..###################..#..####..#..#############..#',
+  '#K.#..#..#.....#...........#..#..#.....#.....#..#........#',
+  '#..#..#..#.....#...........#..#..#.....#.....#..#........#',
+  '#..#..####..#..#..#######..#..#..#..#######..#..#..#######',
+  '#..#....B....a....#K..........#.....1...L....#.....#.....#',
+  '#..#..............#...........#.....1........#.L...#.....#',
+  '#..################..##########..#############..####..#..#',
+  '#.................#.....#........#K..........#..#.....#..#',
+  '#.................#.....#........#...........#..#.....#..#',
+  '##########..#..#######..#..#######..##########..#..#..####',
+  '#........#..#..#.....#.....#.......................#.....#',
+  '#........#..#..#.....#.....#.......................#.....#',
+  '#..####..#..#..#..#..#######..####..#..################..#',
+  '#..#..#..#..#..#..#........#..#..#.....#..B...b.......#..#',
+  '#..#..#..#..#..#..#........#..#..#.....#........B...b.#..#',
+  '#..#..#..#..####..#..####..#..#..#######..#######..#..#..#',
+  '#...........#K....#.....#.....#..#...........#.....#.....#',
+  '#...........#.....#.....#.....#..#...........#.....#...L.#',
+  '#..##########..#######..#..#..#..#..##########..#######22#',
+  '#..............#........#..#..#..#..#...........#..#.....#',
+  '#..............#........#..#..#..#..#...........#..#.....#',
+  '#..#############..##########..#..#..#..##########..#..####',
+  '#........#........#.....#K....#.....#..#K.#........#.....#',
+  '#........#........#.....#.....#.....#..#..#........#.....#',
+  '#######..#..#######..#..#..##########..#..#..####..####..#',
+  '#K.......#...........#.................#........#......R.#',
+  '#........#...........#.................#........#........#',
+  '##########################################################',
 ];
 
 // Tuning (change these to make the level easier or harder)
 const LEVEL2_SPEED = 75; // how fast you walk (pixels per second)
-const LEVEL2_OIL_MAX = 12; // seconds of light in a full lamp
-const LEVEL2_OIL_CAN = 5; // seconds of oil in each can
+const LEVEL2_OIL_MAX = 12; // seconds of light in a full lamp (there are no oil cans)
+const LEVEL2_LANTERN_REFILL = 3; // oil per second you get back standing in a lantern's light
+const LEVEL2_CRYSTAL_BURN = 0.4; // with the crystal, the lamp burns this fast (0.4 = lasts 2.5x longer)
+const LEVEL2_PLATE_REACH = 10; // a block (or you) this close to a plate's middle presses it
 const LEVEL2_LIGHT_MAX = 96; // light radius with a full lamp (pixels)
 const LEVEL2_LIGHT_MIN = 30; // light radius when the lamp is almost empty
 const LEVEL2_LIGHT_OUT = 10; // just a glow once the oil is gone: the darkness can reach you
@@ -50,6 +63,7 @@ const LEVEL2_SHIP_LIGHT = 60; // light radius of your ship's lights at the start
 const LEVEL2_DARK_SPEED = 44; // how fast the darkness creeps toward you
 const LEVEL2_DARK_FLEE_SPEED = 80; // how fast it backs away from light
 const LEVEL2_ZOOM = 2; // the camera stays zoomed in on the player
+const LEVEL2_PUZZLE_COLORS = { 1: COLORS.salmon, 2: COLORS.hotPink }; // each door matches the colour of its plates
 
 class Level2Scene extends Phaser.Scene {
   constructor() {
@@ -79,7 +93,10 @@ class Level2Scene extends Phaser.Scene {
     this.add.tileSprite(0, 0, worldW, worldH, 'w2-floor').setOrigin(0, 0).setDepth(-1);
 
     this.walls = this.physics.add.staticGroup();
-    this.oilCans = this.physics.add.staticGroup();
+    this.blocks = this.physics.add.group();
+    this.doorGroup = this.physics.add.staticGroup();
+    this.plates = [];
+    const doorTiles = {};
     this.lanterns = [];
     this.darkness = [];
     let start = { x: TILE * 1.5, y: TILE * 1.5 };
@@ -90,7 +107,16 @@ class Level2Scene extends Phaser.Scene {
         const y = r * TILE + TILE / 2;
         if (cell === '#') this.walls.create(x, y, 'w2-wall');
         else if (cell === 'P') start = { x, y };
-        else if (cell === 'O') this.oilCans.create(x, y, 'w2-oil');
+        else if (cell === 'B') {
+          const block = this.blocks.create(x, y, 'w2-block').setDepth(1);
+          block.setDrag(900).setCollideWorldBounds(true);
+          block.startX = x;
+          block.startY = y;
+        } else if (cell === 'a' || cell === 'b') {
+          const id = cell === 'a' ? 1 : 2;
+          const image = this.add.image(x, y, 'w2-plate').setTint(LEVEL2_PUZZLE_COLORS[id]).setDepth(0);
+          this.plates.push({ x, y, id, image, down: false });
+        } else if (cell === '1' || cell === '2') (doorTiles[cell] = doorTiles[cell] || []).push({ c, r });
         else if (cell === 'L') {
           this.add.image(x, y, 'w2-lantern').setDepth(1);
           this.lanterns.push({ x, y, r: LEVEL2_LANTERN_LIGHT });
@@ -104,12 +130,19 @@ class Level2Scene extends Phaser.Scene {
       });
     });
 
+    // Sliding doors: one door covers all the tiles with its number, and slides into the wall beside it
+    this.doors = Object.entries(doorTiles).map(([id, tiles]) => this.makeSlidingDoor(Number(id), tiles));
+
     // Player: a small body so it fits the corridors easily
     this.player = this.physics.add.sprite(start.x, start.y, 'player').setDepth(2);
     this.player.body.setSize(10, 10);
     this.player.setCollideWorldBounds(true);
     this.physics.add.collider(this.player, this.walls);
-    this.physics.add.overlap(this.player, this.oilCans, (player, can) => this.pickUpOil(can));
+    this.physics.add.collider(this.player, this.doorGroup);
+    this.physics.add.collider(this.player, this.blocks);
+    this.physics.add.collider(this.blocks, this.walls);
+    this.physics.add.collider(this.blocks, this.doorGroup);
+    this.physics.add.collider(this.blocks, this.blocks);
     this.physics.add.overlap(this.player, this.crystal, () => this.pickUpCrystal());
 
     // State
@@ -143,6 +176,11 @@ class Level2Scene extends Phaser.Scene {
     // Controls
     this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,E');
     this.input.keyboard.on('keydown-ESC', () => this.scene.start('Menu'));
+    this.input.keyboard.on('keydown-R', () => {
+      if (this.ended) return; // after the level, R plays again instead
+      this.blocks.getChildren().forEach((b) => b.body.reset(b.startX, b.startY));
+      this.flashStatus('BLOCKS RESET');
+    });
 
     // HUD
     this.hud = this.ui(this.add.graphics().setScrollFactor(0).setDepth(20));
@@ -157,7 +195,7 @@ class Level2Scene extends Phaser.Scene {
       .setOrigin(1, 1)
       .setScrollFactor(0)
       .setDepth(20));
-    this.showTip("Your ship's lights keep the darkness away. Out in the maze, only your oil lamp does. It saves oil in the light of the ship or a lantern. Find the fuel crystal at the end and bring it back here. Grab oil cans on the way.", 7000);
+    this.showTip("Your ship's lights keep the darkness away. Out in the maze, only your oil lamp does, and there is no spare oil: stand in a lantern's light to top it up. Push blocks onto the plates to slide doors open (R puts the blocks back). Find the fuel crystal and bring it back here.", 8000);
 
     // The HUD camera skips everything in the world
     this.uiCam.ignore(this.children.list.filter((o) => !this.uiObjects.has(o)));
@@ -191,11 +229,27 @@ class Level2Scene extends Phaser.Scene {
       g.fillStyle(COLORS.magenta).fillRect(0, 0, TILE, 2);
       g.fillStyle(COLORS.deepPurple).fillRect(0, 8, TILE, 1).fillRect(7, 2, 1, 6).fillRect(12, 9, 1, 7);
     });
-    make('w2-oil', TILE, TILE, (g) => {
-      g.fillStyle(COLORS.salmon).fillRect(4, 5, 8, 9);
-      g.fillStyle(COLORS.peach).fillRect(5, 3, 4, 2).fillRect(5, 6, 2, 6);
-      g.fillStyle(COLORS.hotPink).fillRect(4, 9, 8, 2);
+    make('w2-block', TILE, TILE, (g) => {
+      g.fillStyle(COLORS.night).fillRect(0, 0, TILE, TILE);
+      g.fillStyle(COLORS.salmon).fillRect(1, 1, 14, 14);
+      g.fillStyle(COLORS.peach).fillRect(1, 1, 14, 2).fillRect(1, 1, 2, 14);
+      g.fillStyle(COLORS.magenta).fillRect(5, 5, 6, 6);
     });
+    make('w2-plate', TILE, TILE, (g) => {
+      // white, so it can be tinted the colour of its door
+      g.fillStyle(COLORS.white).fillRect(2, 2, 12, 12);
+      g.fillStyle(COLORS.night).fillRect(4, 4, 8, 8);
+      g.fillStyle(COLORS.white).fillRect(6, 6, 4, 4);
+    });
+    const doorArt = (w, h) => (g) => {
+      g.fillStyle(COLORS.night).fillRect(0, 0, w, h);
+      g.fillStyle(COLORS.white).fillRect(1, 1, w - 2, h - 2);
+      g.fillStyle(COLORS.deepPurple);
+      if (h > w) for (let y = 4; y < h - 2; y += 4) g.fillRect(3, y, w - 6, 1);
+      else for (let x = 4; x < w - 2; x += 4) g.fillRect(x, 3, 1, h - 6);
+    };
+    make('w2-door-v', TILE, TILE * 2, doorArt(TILE, TILE * 2));
+    make('w2-door-h', TILE * 2, TILE, doorArt(TILE * 2, TILE));
     make('w2-lantern', TILE, TILE, (g) => {
       g.fillStyle(COLORS.night).fillRect(7, 6, 2, 10);
       g.fillStyle(COLORS.peach).fillRect(5, 1, 6, 6);
@@ -325,12 +379,60 @@ class Level2Scene extends Phaser.Scene {
     }
   }
 
-  // ---- Items ----
-  pickUpOil(can) {
-    can.destroy();
-    this.oil = Math.min(LEVEL2_OIL_MAX, this.oil + LEVEL2_OIL_CAN);
-    this.flashStatus('+OIL');
+  // ---- Puzzles: push blocks onto plates to slide doors open ----
+  makeSlidingDoor(id, tiles) {
+    const cs = tiles.map((t) => t.c);
+    const rs = tiles.map((t) => t.r);
+    const c0 = Math.min(...cs);
+    const r0 = Math.min(...rs);
+    const tall = Math.max(...rs) > r0;
+    const x = (c0 + (tall ? 0.5 : 1)) * TILE;
+    const y = (r0 + (tall ? 1 : 0.5)) * TILE;
+    const image = this.doorGroup.create(x, y, tall ? 'w2-door-v' : 'w2-door-h').setTint(LEVEL2_PUZZLE_COLORS[id]).setDepth(1);
+    // Slide along its length, into the wall at one end
+    let slideX = 0;
+    let slideY = 0;
+    if (tall) slideY = this.isFloor(c0, r0 - 1) ? 30 : -30;
+    else slideX = this.isFloor(c0 - 1, r0) ? 30 : -30;
+    return { id, image, x, y, slideX, slideY, open: false };
   }
+
+  // Something (a block or you) is sitting on this plate
+  platePressed(plate) {
+    const near = (o) => Math.abs(o.x - plate.x) < LEVEL2_PLATE_REACH && Math.abs(o.y - plate.y) < LEVEL2_PLATE_REACH;
+    return near(this.player) || this.blocks.getChildren().some(near);
+  }
+
+  updatePuzzles() {
+    for (const plate of this.plates) {
+      plate.down = this.platePressed(plate);
+      plate.image.setScale(plate.down ? 0.8 : 1);
+    }
+    for (const door of this.doors) {
+      const plates = this.plates.filter((p) => p.id === door.id);
+      let open = plates.length > 0 && plates.every((p) => p.down);
+      if (!open && door.open) {
+        // Never slide shut on top of you or a block
+        const b = door.image.body;
+        const inside = (o) => Math.abs(o.x - door.x) < b.width / 2 + 6 && Math.abs(o.y - door.y) < b.height / 2 + 6;
+        if (inside(this.player) || this.blocks.getChildren().some(inside)) open = true;
+      }
+      if (open === door.open) continue;
+      door.open = open;
+      door.image.body.enable = !open;
+      this.tweens.killTweensOf(door.image);
+      this.tweens.add({
+        targets: door.image,
+        x: door.x + (open ? door.slideX : 0),
+        y: door.y + (open ? door.slideY : 0),
+        duration: 350,
+        ease: 'Quad.easeOut',
+      });
+      this.flashStatus(open ? 'A DOOR SLID OPEN!' : 'A DOOR SLID SHUT');
+    }
+  }
+
+  // ---- Items ----
 
   pickUpCrystal() {
     if (this.hasCrystal) return;
@@ -338,7 +440,7 @@ class Level2Scene extends Phaser.Scene {
     this.crystal.disableBody(true, true);
     this.cameras.main.flash(200, 237, 86, 177);
     this.oil = LEVEL2_OIL_MAX; // the crystal's glow refills your lamp
-    this.showTip('You got the fuel crystal! Its glow refilled your lamp. Now find your way back to the ship and repair it.', 4000);
+    this.showTip('You got the fuel crystal! Its glow refilled your lamp, and now the lamp burns much slower. Find your way back to the ship and repair it.', 4500);
   }
 
   // Back at the ship with the crystal, and the repair is done
@@ -481,8 +583,9 @@ class Level2Scene extends Phaser.Scene {
     if (vx) this.player.setFlipX(vx < 0);
 
     // The lamp burns oil, and the light shrinks as it runs low (it flickers when nearly empty).
-    // Standing in the light of the ship or a lantern post saves oil.
-    if (!this.inLanternLight(this.player.x, this.player.y)) this.oil = Math.max(0, this.oil - seconds);
+    // Standing in the light of the ship or a lantern post tops it back up. With the crystal it burns slower.
+    if (this.inLanternLight(this.player.x, this.player.y)) this.oil = Math.min(LEVEL2_OIL_MAX, this.oil + LEVEL2_LANTERN_REFILL * seconds);
+    else this.oil = Math.max(0, this.oil - seconds * (this.hasCrystal ? LEVEL2_CRYSTAL_BURN : 1));
     const fraction = this.oil / LEVEL2_OIL_MAX;
     let target = this.oil > 0 ? LEVEL2_LIGHT_MIN + (LEVEL2_LIGHT_MAX - LEVEL2_LIGHT_MIN) * fraction : LEVEL2_LIGHT_OUT;
     if (this.oil > 0 && fraction < 0.25) target += Math.sin(time / 45) * 3;
@@ -499,6 +602,7 @@ class Level2Scene extends Phaser.Scene {
       this.findPaths();
       this.nextPathAt = time + 250;
     }
+    this.updatePuzzles();
     this.updateDarkness(seconds, time);
     this.updateCamera();
     this.drawDarkness();
