@@ -40,7 +40,7 @@ const TUTORIAL_TIPS = [
   { column: 89, checkpoint: [89, 13], text: 'Predators see a short way in front of them. Crates block their view: hide behind them' },
   { column: 97, checkpoint: [97, 13], text: 'Up close they smell you. Hold Down or S to sneak: they see and smell less. When it looks away, sneak to the hole' },
   { column: 104, checkpoint: [106, 16], text: 'Ground blocks sight and smell. Climb out at the end of the tunnel' },
-  { column: 137, checkpoint: [137, 13], text: "Drop into the water to hide: predators can't see or smell you there. Let it walk over you, then go. Watch your OXYGEN bar" },
+  { column: 137, checkpoint: [137, 13], text: "Drop into the water to hide: predators can't see or smell you there, and they're scared of water. Watch your OXYGEN bar" },
   { column: 153, checkpoint: null, text: 'Touch the glowing block to finish!' },
 ];
 
@@ -55,6 +55,11 @@ class TutorialScene extends TestLevelScene {
 
   predatorOptions() {
     return { homeRange: 7, turnMs: 3000 }; // stay near home (the last one walks back and forth over the pool), turn a bit slower
+  }
+
+  // The tutorial is one area: every predator can wander anywhere near its home
+  sections() {
+    return [];
   }
 
   // The tutorial keeps the whole room in view
