@@ -2,11 +2,11 @@
 // Seen from above. A living darkness fills the maze and is afraid of light. Your lamp keeps it back,
 // but the lamp burns oil: as the oil runs low the light shrinks and the darkness creeps closer.
 // If the lamp goes out, the darkness gets you and the level restarts.
-// You start at your crashed ship. Find the fuel crystal at the end of the maze, then take the shortcut back.
+// You start at your crashed ship. Find the fuel crystal at the end of the maze, then bring it back to the ship through the maze and repair the ship.
 //
 // Map legend (each character is one 16x16 tile):
 //   #  wall          .  floor        P  player start
-//   R  fuel crystal (the materials)  X  hidden shortcut back to the ship (opens once you have the crystal)
+//   R  fuel crystal (the materials): bring it back to the ship
 //   O  oil can (refills the lamp)    L  lantern post (a safe light the darkness won't enter)
 //   K  living darkness (starts here)  S  your crashed ship: its lights keep the darkness away
 
@@ -34,7 +34,7 @@ const LEVEL2 = [
   '#..#..#K.......#.......L...#.....#.....#',
   '#..####..####..#..#######..####..#..#..#',
   '#.......O...#...........#....O...#...R.#',
-  '#...........#...........#........#K...X#',
+  '#...........#...........#........#K....#',
   '########################################',
 ];
 
@@ -95,10 +95,11 @@ class Level2Scene extends Phaser.Scene {
           this.add.image(x, y, 'w2-lantern').setDepth(1);
           this.lanterns.push({ x, y, r: LEVEL2_LANTERN_LIGHT });
         } else if (cell === 'S') {
-          this.add.image(x, y, 'w2-ship').setDepth(1);
+          makeRocketTexture(this); // the big rocket (AsteroidScene.js), filling the open space around S
+          this.add.image(x, y + TILE / 2, 'rocket').setDepth(1);
+          this.shipSpot = { x, y: y + TILE / 2 };
           this.lanterns.push({ x, y, r: LEVEL2_SHIP_LIGHT }); // the darkness shrinks away from the ship's lights
         } else if (cell === 'R') this.crystal = this.physics.add.staticImage(x, y, 'w2-crystal').setDepth(1);
-        else if (cell === 'X') this.shortcut = this.physics.add.staticImage(x, y, 'w2-exit').setDepth(1);
         else if (cell === 'K') this.darkness.push(this.makeDarkness(c, r));
       });
     });
@@ -110,8 +111,6 @@ class Level2Scene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.walls);
     this.physics.add.overlap(this.player, this.oilCans, (player, can) => this.pickUpOil(can));
     this.physics.add.overlap(this.player, this.crystal, () => this.pickUpCrystal());
-    this.physics.add.overlap(this.player, this.shortcut, () => this.reachExit());
-    this.shortcut.disableBody(true, true); // hidden until you have the crystal
 
     // State
     this.oil = LEVEL2_OIL_MAX;
@@ -123,6 +122,8 @@ class Level2Scene extends Phaser.Scene {
     this.tip = null; // the scene object is reused on restart, so forget the last run's text
     this.flashUntil = 0;
     this.lockedTipShown = false;
+    this.repair = 0; // how much of the ship is repaired (0 to 1)
+    this.atShip = false;
 
     // The darkness: one dark screen with holes cut out where there is light
     // (it covers exactly what the camera sees, and the eyes are drawn on top of it)
@@ -140,7 +141,7 @@ class Level2Scene extends Phaser.Scene {
     this.uiObjects = new Set();
 
     // Controls
-    this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S');
+    this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,E');
     this.input.keyboard.on('keydown-ESC', () => this.scene.start('Menu'));
 
     // HUD
@@ -156,7 +157,7 @@ class Level2Scene extends Phaser.Scene {
       .setOrigin(1, 1)
       .setScrollFactor(0)
       .setDepth(20));
-    this.showTip("Your ship's lights keep the darkness away. Out in the maze, only your oil lamp does. It saves oil in the light of the ship or a lantern. Find the fuel crystal at the end, and grab oil cans on the way.", 7000);
+    this.showTip("Your ship's lights keep the darkness away. Out in the maze, only your oil lamp does. It saves oil in the light of the ship or a lantern. Find the fuel crystal at the end and bring it back here. Grab oil cans on the way.", 7000);
 
     // The HUD camera skips everything in the world
     this.uiCam.ignore(this.children.list.filter((o) => !this.uiObjects.has(o)));
@@ -203,17 +204,6 @@ class Level2Scene extends Phaser.Scene {
     make('w2-crystal', TILE, TILE, (g) => {
       g.fillStyle(COLORS.hotPink).fillTriangle(8, 1, 13, 8, 3, 8).fillTriangle(3, 8, 13, 8, 8, 15);
       g.fillStyle(COLORS.peach).fillTriangle(8, 3, 10, 8, 6, 8);
-    });
-    make('w2-exit', TILE, TILE, (g) => {
-      g.fillStyle(COLORS.night).fillRect(1, 1, 14, 14);
-      g.lineStyle(1, COLORS.salmon).strokeRect(1.5, 1.5, 13, 13);
-      g.fillStyle(COLORS.salmon).fillRect(7, 4, 2, 8).fillRect(4, 7, 8, 2);
-    });
-    make('w2-ship', 32, 16, (g) => {
-      g.fillStyle(COLORS.purple).fillTriangle(4, 1, 12, 5, 4, 5).fillTriangle(4, 15, 12, 11, 4, 11);
-      g.fillStyle(COLORS.peach).fillRect(4, 5, 20, 6).fillTriangle(24, 5, 31, 8, 24, 11);
-      g.fillStyle(COLORS.hotPink).fillRect(20, 6, 4, 3);
-      g.fillStyle(COLORS.white).fillRect(29, 7, 2, 2).fillRect(6, 7, 2, 2); // its lights
     });
     make('w2-dark-body', TILE, TILE, (g) => {
       g.fillStyle(COLORS.night).fillCircle(8, 8, 8);
@@ -347,12 +337,13 @@ class Level2Scene extends Phaser.Scene {
     this.hasCrystal = true;
     this.crystal.disableBody(true, true);
     this.cameras.main.flash(200, 237, 86, 177);
-    this.shortcut.enableBody(false, 0, 0, true, true);
-    this.showTip('You got the fuel crystal! A hidden shortcut back to your ship just opened next to it.', 4000);
+    this.oil = LEVEL2_OIL_MAX; // the crystal's glow refills your lamp
+    this.showTip('You got the fuel crystal! Its glow refilled your lamp. Now find your way back to the ship and repair it.', 4000);
   }
 
-  reachExit() {
-    if (this.ended || !this.hasCrystal) return;
+  // Back at the ship with the crystal, and the repair is done
+  finishLevel() {
+    if (this.ended) return;
     this.ended = true;
     this.physics.pause();
     const cx = GAME_WIDTH / 2;
@@ -364,7 +355,7 @@ class Level2Scene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(31));
     this.ui(this.add
-      .text(cx, cy + 6, 'Got the fuel crystal, and took the shortcut back to the ship.', { ...FONT, color: TEXT_COLORS.peach })
+      .text(cx, cy + 6, 'Brought the fuel crystal back and repaired the ship.', { ...FONT, color: TEXT_COLORS.peach })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(31));
@@ -418,11 +409,21 @@ class Level2Scene extends Phaser.Scene {
     this.hud.fillStyle(low ? COLORS.hotPink : COLORS.salmon, 1).fillRect(8, 8, fraction * width, 5);
     this.hud.lineStyle(1, COLORS.peach, 1).strokeRect(7.5, 7.5, width + 1, 6);
 
-    let status = this.hasCrystal ? 'TAKE THE SHORTCUT BACK' : 'FUEL CRYSTAL: FIND IT';
+    let status = this.hasCrystal ? 'BRING IT BACK TO THE SHIP' : 'FUEL CRYSTAL: FIND IT';
+    if (this.atShip) status = 'HOLD E TO REPAIR THE SHIP';
     if (this.oil <= 0) status = 'YOUR LAMP WENT OUT!';
     else if (low) status = 'LOW OIL - HURRY!';
     if (this.flashUntil > this.time.now) status = this.flashText;
     this.statusText.setText(status);
+
+    // Repair bar at the bottom of the screen while you're at the ship
+    if (this.atShip) {
+      const x = GAME_WIDTH / 2 - 40;
+      const y = GAME_HEIGHT - 40;
+      this.hud.fillStyle(COLORS.deepPurple, 1).fillRect(x, y, 80, 6);
+      this.hud.fillStyle(COLORS.hotPink, 1).fillRect(x, y, 80 * this.repair, 6);
+      this.hud.lineStyle(1, COLORS.peach, 1).strokeRect(x - 0.5, y - 0.5, 81, 7);
+    }
   }
 
   // ---- Light and darkness ----
@@ -486,6 +487,13 @@ class Level2Scene extends Phaser.Scene {
     let target = this.oil > 0 ? LEVEL2_LIGHT_MIN + (LEVEL2_LIGHT_MAX - LEVEL2_LIGHT_MIN) * fraction : LEVEL2_LIGHT_OUT;
     if (this.oil > 0 && fraction < 0.25) target += Math.sin(time / 45) * 3;
     this.lightRadius += (target - this.lightRadius) * Math.min(1, seconds * 6);
+
+    // Back at the ship with the crystal: hold E to repair it
+    this.atShip = this.hasCrystal && Phaser.Math.Distance.Between(this.player.x, this.player.y, this.shipSpot.x, this.shipSpot.y) < 40;
+    if (this.atShip && this.keys.E.isDown) {
+      this.repair += seconds / SHIP_REPAIR_SECONDS;
+      if (this.repair >= 1) return this.finishLevel();
+    }
 
     if (time > this.nextPathAt) {
       this.findPaths();
