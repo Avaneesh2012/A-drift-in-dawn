@@ -17,11 +17,12 @@ class ControlsScene extends Phaser.Scene {
       ['Hide', 'Drop into water'],
       ['Sprint', 'Hold Shift (uses stamina)'],
       ['Climb', 'Up / Down on a vine or ladder'],
+      ['Repair ship', 'Hold E at your ship'],
       ['Menu', 'Esc'],
     ];
 
     controls.forEach(([action, keys], i) => {
-      const y = 80 + i * 20;
+      const y = 76 + i * 18;
       this.add.text(cx - 20, y, action, { ...FONT, fontSize: '12px', color: TEXT_COLORS.salmon }).setOrigin(1, 0.5);
       this.add.text(cx, y, keys, { ...FONT, fontSize: '12px' }).setOrigin(0, 0.5);
     });
