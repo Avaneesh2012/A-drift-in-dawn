@@ -25,10 +25,16 @@ const STORY = {
   },
   // Level 1 -> Level 2
   world2: {
-    next: 'Level2',
+    next: 'Asteroids', // the asteroid dodging flight, then the rest of this story (world2land)
+    nextData: { story: 'world2land' },
     pages: [
       { art: 'launch', text: 'With the new part in place, the ship barely makes it off the ground.' },
-      { art: 'fly', text: 'It limps across space to the next planet... and comes down hard.' },
+    ],
+  },
+  world2land: {
+    next: 'Level2',
+    pages: [
+      { art: 'fly', text: 'It limps the rest of the way to the next planet... and comes down hard.' },
       { art: 'planet2', text: 'This planet is a maze, and the darkness here is alive. It wants him.' },
       { art: 'planet2', text: "But it shrinks away from the ship's lights. The darkness is afraid of light." },
       { art: 'planet2', text: 'He grabs an oil lamp from the ship. There is only so much oil.' },
@@ -37,9 +43,15 @@ const STORY = {
   },
   // Level 2 -> Level 3
   world3: {
-    next: 'Level3',
+    next: 'Asteroids', // the asteroid dodging flight, then the rest of this story (world3land)
+    nextData: { story: 'world3land' },
     pages: [
       { art: 'launch', text: 'One more planet. One more set of materials, and the ship will be whole.' },
+    ],
+  },
+  world3land: {
+    next: 'Level3',
+    pages: [
       { art: 'fly', text: 'The ship shakes its way to the last world.' },
       { art: 'planet3', text: 'A giant tower rises out of the ground. It is too tall and narrow to land on.' },
       { art: 'planet3', text: 'The last materials sit at the very top. He will have to climb.' },
@@ -112,7 +124,7 @@ class StoryScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true;
     this.cameras.main.fadeOut(300, 37, 24, 48);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(this.part.next));
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(this.part.next, this.part.nextData));
   }
 
   showPage(index) {
