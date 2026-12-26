@@ -14,6 +14,8 @@
 //   X  crumbling block: breaks soon after you stand on it, comes back a few seconds later
 //   T  thorns: touching them hurts
 //   f  plant (Angad's World 1 plants): drawn in front of the player, you walk behind it
+//   o  pressure plate: push a crate onto it to open the nearest gate
+//   G  gate tile (stack them into a wall): slides open while its plate is pressed
 //   K  checkpoint: walk past it and you come back here if you get caught or fall (instead of restarting)
 // Edit the map to change the level. Keep every row the same length.
 // Water goes in the ground row, so you drop into it. Hiding underwater hides you completely.
@@ -27,13 +29,16 @@ const TEST_MODE = new URLSearchParams(window.location.search).has('test');
 // Where the three HUD meters sit (stamina, sneak, oxygen), measured from the top of the screen
 const HUD_BAR_Y = [8, 19, 30];
 
+// How long predators in other areas stay on alert (sharper senses) after a howl
+const WARN_ALERT_MS = 8000;
+
 const TEST_LEVEL = [
   '....................................................................................................................................................................................',
-  '....................................................................................................................................................................................',
-  '....................................................................................................................................................................................',
-  '....................................................................................................................................................................................',
-  '....................................................................................................................................................................................',
-  '.......................................................................................D....S...C.................K.................................................................',
+  '..........................................................................................G.........................................................................................',
+  '..........................................................................................G.........................................................................................',
+  '..........................................................................................G.........................................................................................',
+  '..........................................................................................G.........................................................................................',
+  '.......................................................................................D..G..o................C.....................................................................',
   '......................................................................................#############XXXXXXXX##########^..............................................................',
   '....................................................................................................................................................................................',
   '....................................................................................................................................................................................',
@@ -48,30 +53,30 @@ const TEST_LEVEL = [
   '....................................................................................................................................................................................',
   '....................................................................................................................................................................................',
   '....................................................................................................................................................................................',
-  '....................................................................................................................................................................................',
-  '...................................................................................................K.....J..........................................................................',
-  '................................................................................................^##########.........................................................................',
-  '....................................................................................................................................................................................',
-  '....................................................................................................................................................................................',
-  '..............................................................................................................................S.....................................................',
-  '........................................................................................................................###########.........................C.E...f.................',
-  '.........................................................................................................................................................##############........D....',
-  '.......................................................................................................................................................################.......####..',
-  '................................................................................f...f.....P.....L..f..K..........C....f.....E......f.........K....TT...################f....f.####..',
+  '.............................................................................................................................................................................G......',
+  '...................................................................................................K.....J...................................................................G......',
+  '................................................................................................^##########..................................................................G......',
+  '.............................................................................................................................................................................G......',
+  '.............................................................................................................................................................................G......',
+  '..............................................................................................................................S..............................................G......',
+  '....................................................................................................................##..###########.........................C.....f.o........G......',
+  '....................................................................................................................##...................................##############......G.D....',
+  '....................................................................................................................##.................................################......G####..',
+  '................................................................................f...f.....P.....L..f.............C..###.........E..f..............TT.K.################f....fG####..',
   '######################################################################..^###################################~~########################XXXX###############################~~#########',
   '######################################################################...#############################################################....##########################################',
-  '##..............................................#####....................#############################################################....##########################################',
-  '##..............................................#####....................#############################################################....##########################################',
-  '##....D....C...E................................#####....................#############################################################....##########################################',
+  '##......G.......................................#####....................#############################################################....##########################################',
+  '##......G.......................................#####....................#############################################################....##########################################',
+  '##....D.G.......................................#####....................#############################################################....##########################################',
   '##..##############..............................#####....................#############################################################....##########################################',
   '##..............................................#####....................#############################################################....##########################################',
   '##..............................................#####....................#############################################################....##########################################',
   '##.................######.......................#####....................#############################################################....##########################################',
   '##.......................................................................#############################################################....##########################################',
-  '##...........................S...........................................#############################################################....##########################################',
+  '##...........................C...........................................#############################################################....##########################################',
   '##........................######.........................................#############################################################....##########################################',
   '##.......................................................................#############################################################....##########################################',
-  '##....................................K................E..........K.....L#############################################################....##########################################',
+  '##..............................o......................E..........K.....L#############################################################....##########################################',
   '############################################XXX#############~~########################################################################....##########################################',
   '############################################...#######################################################################################....##########################################',
 ];
@@ -125,6 +130,9 @@ class TestLevelScene extends Phaser.Scene {
     this.crumbles = this.physics.add.staticGroup();
     this.crumbleAt = new Map(); // "column,row" -> crumbling block
     this.flags = []; // checkpoints (K on the map)
+    this.plates = []; // pressure plates (o on the map)
+    this.gateList = []; // gates (G on the map)
+    this.gates = this.physics.add.staticGroup();
     this.partsTotal = 0; // parts to find (D on the map)
     this.partsFound = 0;
     this.checkpoint = null; // where you come back after getting caught (null: restart the level)
@@ -157,11 +165,14 @@ class TestLevelScene extends Phaser.Scene {
         else if (cell === 'L') this.makeLadder(x, y, this.elevatorTopRow(r, c));
         else if (cell === 'J') this.makeSpring(x, y);
         else if (cell === 'f') this.makePlant(x, y, c);
+        else if (cell === 'o') this.makePlate(x, y);
+        else if (cell === 'G') this.makeGateTile(x, y, c, r);
         else if (cell === 'V') this.makeElevator(c * TILE, (r + 1) * TILE, this.elevatorTopRow(r, c)); else this.makeExtra(cell, x, y, c, r);
       });
     });
 
     this.startColumn = Math.floor(start.x / TILE); // roaming predators stay away from here
+    this.linkPlates();
 
     // Ground is made of separate blocks. Turn off the edges where two blocks touch, so you slide
     // down a wall instead of catching on the line between two blocks
@@ -199,10 +210,13 @@ class TestLevelScene extends Phaser.Scene {
     this.physics.add.collider(this.crates, this.crates);
     this.physics.add.collider(this.crates, this.crumbles);
     this.physics.add.collider(this.player, this.crates);
+    this.physics.add.collider(this.player, this.gates);
+    this.physics.add.collider(this.crates, this.gates);
+    this.physics.add.collider(this.predatorGroup, this.gates);
 
     // Predators walk on the ground and on top of the water (right over a hiding player)
     this.physics.add.collider(this.predatorGroup, this.ground);
-    this.physics.add.collider(this.predatorGroup, this.water);
+    this.physics.add.collider(this.predatorGroup, this.water); // they never sink in: they're scared of water and leap off it
     this.physics.add.collider(this.predatorGroup, this.crumbles); // only the player's weight breaks them
     // Crates are solid to predators too: they shove crates out of their way, and can stand on top of one
     this.physics.add.collider(this.predatorGroup, this.crates, null, (predator, crate) => {
@@ -249,6 +263,9 @@ class TestLevelScene extends Phaser.Scene {
     // Controls
     this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,SHIFT,E');
     this.input.keyboard.on('keydown-ESC', () => this.scene.start('Menu'));
+    this.input.keyboard.on('keydown-R', () => {
+      if (!this.ended && !this.respawning) this.resetCrates(); // stuck a crate? put them all back
+    });
 
     // Jump: remember when a jump key was pressed, so even very quick taps count
     this.jumpPressedAt = -Infinity;
@@ -512,6 +529,7 @@ class TestLevelScene extends Phaser.Scene {
     predator.startY = y;
     predator.sentry = sentry; // guards one spot instead of roaming
     predator.homeRange = Infinity; // how many tiles from its start it may roam
+    predator.section = this.sectionAt(Math.floor(x / TILE), Math.floor(y / TILE)); // the area it wanders in
     predator.turnMs = SENTRY_TURN_MS;
     Object.assign(predator, this.predatorOptions());
     predator.alert = this.add
@@ -541,7 +559,8 @@ class TestLevelScene extends Phaser.Scene {
   }
 
   // True if a predator could stand on this map tile (ground, water or a crumbling block)
-  solidChars() { return '#~X'; }
+  // (not water: predators won't step in it, they jump over it)
+  solidChars() { return '#X'; }
 
   // Map letters that only some levels use. Level 3 has its own (statues, scales...).
   makeExtra(cell, x, y) {
@@ -612,6 +631,7 @@ class TestLevelScene extends Phaser.Scene {
   groundAhead(predator, dir) {
     const column = Math.floor((predator.x + dir * (TILE / 2 + 2)) / TILE);
     const row = Math.floor((predator.body.bottom + 1) / TILE);
+    if ((this.rows[row] || '')[column] === '~') return 'pit'; // water: jump over it
     if (this.isSolid(column, row)) return 'floor';
     for (let r = row + 1; r < this.rows.length; r++) {
       if (this.isSolid(column, r)) return 'drop';
@@ -632,7 +652,12 @@ class TestLevelScene extends Phaser.Scene {
     if (this.ended) return; // drowned
     this.updatePredators();
     this.drawHud(time);
+    this.updatePuzzles();
+    this.gateHint();
     this.updateRepair(seconds);
+    this.crates.getChildren().forEach((crate) => {
+      if (crate.y > this.worldHeight + TILE * 2) crate.body.reset(crate.startX, crate.startY); // fell out: back it comes
+    });
 
     if (this.player.y > this.worldHeight + TILE * 2) {
       this.endLevel('YOU FELL', false);
@@ -745,7 +770,7 @@ class TestLevelScene extends Phaser.Scene {
     this.playerNode = this.navNodeUnder(this.player.x, this.player.body.bottom) || this.playerNode;
 
     for (const predator of this.predators) {
-      const boost = packAlerted && !predator.chasing ? ALERT_SCENT_BOOST : 1;
+      const boost = (packAlerted && !predator.chasing) || now < (predator.alertUntil || 0) ? ALERT_SCENT_BOOST : 1;
       const scentRange = baseScent * boost;
       const visionRange = baseVision * boost;
       // Fell into a pit: put it back where it started
@@ -780,6 +805,12 @@ class TestLevelScene extends Phaser.Scene {
       else if (predator.state === 'guard') this.guard(predator, now);
       else this.roam(predator, now);
 
+      // Scared of water: if it ever ends up standing on it, it leaps off
+      if (this.onWater(predator)) {
+        this.dropPath(predator);
+        predator.setVelocity(predator.dir * PREDATOR_SPEED * 3, PREDATOR_JUMP_VELOCITY);
+      }
+
       // Face the way it's moving
       if (Math.abs(predator.body.velocity.x) > 1) predator.dir = Math.sign(predator.body.velocity.x);
       predator.setFlipX(predator.dir < 0);
@@ -801,12 +832,28 @@ class TestLevelScene extends Phaser.Scene {
     }
   }
 
-  // A predator that spots you calls the others nearby: they come to look
+  // A predator that spots you calls the others in its area that are nearby: they come to look.
+  // It also howls to warn the predators in the other areas: they get sharper senses for a while
+  // and go to the edge of their own area closest to you.
   callPack(caller, now) {
+    let warned = false;
     for (const other of this.predators) {
       if (other === caller || other.state === 'chase') continue;
-      if (Phaser.Math.Distance.Between(caller.x, caller.y, other.x, other.y) > PACK_CALL_RANGE) continue;
-      this.startSearch(other, this.player.x, this.player.body.bottom);
+      if (other.section === caller.section) {
+        if (Phaser.Math.Distance.Between(caller.x, caller.y, other.x, other.y) > PACK_CALL_RANGE) continue;
+        this.startSearch(other, this.player.x, this.player.body.bottom);
+      } else {
+        other.alertUntil = now + WARN_ALERT_MS;
+        const spot = this.warnSpot(other);
+        if (!spot) continue;
+        this.startSearch(other, this.player.x, this.player.body.bottom);
+        other.searchNode = spot;
+        warned = true;
+      }
+    }
+    if (warned && now - (this.lastHowlAt || -Infinity) > 6000) {
+      this.lastHowlAt = now;
+      this.showNote('A predator howled - the others are on alert!');
     }
   }
 
@@ -858,6 +905,7 @@ class TestLevelScene extends Phaser.Scene {
       if (distance < Math.min(4, predator.homeRange) || distance > 40) continue; // (a small home range still lets it wander)
       const node = this.nav.get(key);
       if (!node.stand || node.car || Math.abs(node.c - this.startColumn) < this.safeColumns) continue;
+      if (predator.section && !this.inSection(node, predator.section)) continue; // stays in its own area
       if (Math.abs(node.c * TILE + TILE / 2 - predator.startX) > predator.homeRange * TILE) continue;
       choices.push(key);
     }
@@ -1035,7 +1083,8 @@ class TestLevelScene extends Phaser.Scene {
     const H = rows.length;
     this.navWidth = W;
     const cellAt = (c, r) => (c < 0 || c >= W ? '#' : r < 0 || r >= H ? '.' : rows[r][c]);
-    const blocks = (c, r) => this.solidChars().includes(cellAt(c, r));
+    const blocks = (c, r) => this.solidChars().includes(cellAt(c, r)) || cellAt(c, r) === 'G'; // gates count as walls
+    const blocksOrWater = (c, r) => blocks(c, r) || cellAt(c, r) === '~'; // jumps can't land in water
 
     // Elevator cars: the 4 tiles on the car, at the bottom and at the top
     const carCells = new Map();
@@ -1047,7 +1096,7 @@ class TestLevelScene extends Phaser.Scene {
       }
     }
     const standable = (c, r) =>
-      c >= 0 && c < W && r >= 0 && r < H && !blocks(c, r) && cellAt(c, r) !== 'T' &&
+      c >= 0 && c < W && r >= 0 && r < H && !blocks(c, r) && cellAt(c, r) !== 'T' && cellAt(c, r) !== '~' &&
       (blocks(c, r + 1) || carCells.has(this.navKey(c, r)));
 
     // Ladder tiles (a ladder can be climbed until your feet are at its top)
@@ -1084,7 +1133,7 @@ class TestLevelScene extends Phaser.Scene {
         if (side) link(n, side, 'walk', side.car ? 1.5 : 1);
         else if (!blocks(c + dir, r) && cellAt(c + dir, r) !== 'T') {
           for (let rr = r + 1; rr < H; rr++) {
-            if (blocks(c + dir, rr) || cellAt(c + dir, rr) === 'T') break;
+            if (blocks(c + dir, rr) || cellAt(c + dir, rr) === 'T' || cellAt(c + dir, rr) === '~') break;
             const below = nav.get(this.navKey(c + dir, rr));
             if (below && below.stand) {
               if (!below.car) link(n, below, 'drop', 2 + (rr - r) * 0.3);
@@ -1100,7 +1149,7 @@ class TestLevelScene extends Phaser.Scene {
             if (dy < 0 && d > 3) continue;
             const t = nav.get(this.navKey(c + dir * d, r + dy));
             if (!t || !t.stand || t.car) continue;
-            const jumpV = this.planJump(c, r, c + dir * d, r + dy, blocks);
+            const jumpV = this.planJump(c, r, c + dir * d, r + dy, blocksOrWater);
             if (jumpV !== null) link(n, t, 'jump', d + 1.5 + Math.max(0, -dy) * 0.5, jumpV);
           }
         }
@@ -1534,6 +1583,166 @@ class TestLevelScene extends Phaser.Scene {
       if (obj.scrollFactorX === 0) this.cameras.main.ignore(obj);
       else this.uiCamera.ignore(obj);
     }
+  }
+
+  // ---- Areas ----
+  // A level is split into areas (rectangles of map tiles). Each predator belongs to the area it starts in:
+  // it only wanders there, but it will chase you out of it, and when it spots you it howls to warn the
+  // predators in the other areas.
+  sections() {
+    return [
+      { name: 'cave', c0: 0, r0: 30, c1: 79, r1: 45 },
+      { name: 'climb', c0: 84, r0: 0, c1: 125, r1: 23 },
+      { name: 'surface', c0: 100, r0: 24, c1: 179, r1: 31 },
+    ];
+  }
+
+  sectionAt(c, r) {
+    return this.sections().find((s) => c >= s.c0 && c <= s.c1 && r >= s.r0 && r <= s.r1) || null;
+  }
+
+  inSection(node, section) {
+    return node.c >= section.c0 && node.c <= section.c1 && node.r >= section.r0 && node.r <= section.r1;
+  }
+
+  // The spot in a predator's own area that is closest to you (where it goes when it hears a howl)
+  warnSpot(predator) {
+    const start = this.predatorNode(predator) || predator.homeNode;
+    if (!start || !predator.section) return null;
+    const pc = Math.floor(this.player.x / TILE);
+    const pr = Math.floor((this.player.body.bottom - 2) / TILE);
+    let best = null;
+    let bestDistance = Infinity;
+    for (const key of this.navSearch(start.key, null).dist.keys()) {
+      const node = this.nav.get(key);
+      if (!node.stand || node.car || !this.inSection(node, predator.section)) continue;
+      const distance = Math.abs(node.c - pc) + Math.abs(node.r - pr) * 2;
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = node;
+      }
+    }
+    return best;
+  }
+
+  // True if a predator is standing on top of water
+  onWater(predator) {
+    const body = predator.body;
+    if (!(body.blocked.down || body.touching.down)) return false;
+    return (this.rows[Math.floor((body.bottom + 1) / TILE)] || '')[Math.floor(predator.x / TILE)] === '~';
+  }
+
+  // ---- Crate puzzles ----
+  // o = a pressure plate. G = gate tiles (a stack of them is one gate). Push a crate onto the plate
+  // and the nearest gate slides open. Take the crate off and it closes again.
+  makePuzzleTextures() {
+    if (this.textures.exists('gate')) return;
+    const g = this.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(COLORS.night).fillRect(0, 0, 16, 16);
+    g.fillStyle(COLORS.hotPink).fillRect(2, 0, 3, 16).fillRect(7, 0, 2, 16).fillRect(11, 0, 3, 16);
+    g.fillStyle(COLORS.peach).fillRect(3, 0, 1, 16).fillRect(12, 0, 1, 16);
+    g.generateTexture('gate', 16, 16);
+    g.clear();
+    [['plate-off', COLORS.purple], ['plate-on', COLORS.peach]].forEach(([key, top]) => {
+      g.fillStyle(COLORS.night).fillRect(0, 0, 16, 4);
+      g.fillStyle(top).fillRect(1, 0, 14, 2);
+      g.generateTexture(key, 16, 4);
+      g.clear();
+    });
+    g.destroy();
+  }
+
+  makePlate(x, y) {
+    this.makePuzzleTextures();
+    const plate = this.add.image(x, y + TILE / 2, 'plate-off').setOrigin(0.5, 1).setDepth(0.6);
+    plate.floorY = y + TILE / 2;
+    plate.pressed = false;
+    this.plates.push(plate);
+  }
+
+  makeGateTile(x, y, c, r) {
+    this.makePuzzleTextures();
+    let gate = this.gateList.find((g) => g.c === c && g.r1 === r - 1); // the tile above is part of it
+    if (!gate) {
+      gate = { c, r0: r, r1: r, tiles: [], plates: [], open: false };
+      this.gateList.push(gate);
+    }
+    gate.r1 = r;
+    gate.tiles.push(this.gates.create(x, y, 'gate').setDepth(0.8));
+  }
+
+  // Each plate opens the gate closest to it
+  linkPlates() {
+    for (const plate of this.plates) {
+      let best = null;
+      let bestDistance = Infinity;
+      for (const gate of this.gateList) {
+        const gy = ((gate.r0 + gate.r1) / 2) * TILE + TILE / 2;
+        const distance = Phaser.Math.Distance.Between(plate.x, plate.y, gate.c * TILE + TILE / 2, gy);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = gate;
+        }
+      }
+      if (best) best.plates.push(plate);
+    }
+  }
+
+  // A crate resting on a plate presses it (it snaps into place so it doesn't slide past)
+  updatePuzzles() {
+    for (const plate of this.plates) {
+      let pressed = false;
+      for (const crate of this.crates.getChildren()) {
+        const b = crate.body;
+        if (Math.abs(b.center.x - plate.x) > 12 || Math.abs(b.bottom - plate.floorY) > 4) continue;
+        if (!plate.pressed) {
+          b.reset(plate.x, crate.y);
+          crate.setVelocityX(0);
+        }
+        pressed = true;
+      }
+      if (pressed !== plate.pressed) {
+        plate.pressed = pressed;
+        plate.setTexture(pressed ? 'plate-on' : 'plate-off');
+      }
+    }
+    for (const gate of this.gateList) {
+      const open = gate.plates.length > 0 && gate.plates.every((p) => p.pressed);
+      if (open === gate.open) continue;
+      if (!open && this.gateBlocked(gate)) continue; // don't close on anyone
+      gate.open = open;
+      for (const tile of gate.tiles) {
+        tile.body.enable = !open;
+        this.tweens.add({ targets: tile, alpha: open ? 0.12 : 1, duration: 300 });
+      }
+      if (open) this.showNote('A GATE SLID OPEN!');
+    }
+  }
+
+  gateBlocked(gate) {
+    const left = gate.c * TILE;
+    const top = gate.r0 * TILE;
+    const bottom = (gate.r1 + 1) * TILE;
+    return [this.player, ...this.predators, ...this.crates.getChildren()].some(
+      (o) => o.body.right > left && o.body.left < left + TILE && o.body.bottom > top && o.body.top < bottom
+    );
+  }
+
+  // Standing by a closed gate: say how to open it
+  gateHint() {
+    if (this.statusText.text) return;
+    for (const gate of this.gateList) {
+      if (gate.open) continue;
+      const near = Math.abs(this.player.x - (gate.c * TILE + TILE / 2)) < 48;
+      if (near && this.player.y > gate.r0 * TILE - TILE && this.player.y < (gate.r1 + 1) * TILE + TILE) {
+        this.statusText.setText('PUSH A CRATE ONTO THE PLATE (R: RESET CRATES)');
+        return;
+      }
+    }
+  }
+
+  resetCrates() {
+    this.crates.getChildren().forEach((crate) => crate.body.reset(crate.startX, crate.startY));
   }
 
   // After grabbing the last part, does a shortcut take you straight back to the ship? (Level 3 says yes)
