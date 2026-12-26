@@ -100,7 +100,16 @@ class Level3Scene extends TestLevelScene {
 
   // Planks count as ground for walking, jumping and the predators' map
   solidChars() {
-    return '#~X=';
+    return '#X=';
+  }
+
+  // The tower's three floors: each predator stays on its own floor unless it's chasing you
+  sections() {
+    return [
+      { name: 'top', c0: 0, r0: 0, c1: 51, r1: 12 },
+      { name: 'middle', c0: 0, r0: 13, c1: 51, r1: 28 },
+      { name: 'bottom', c0: 0, r0: 29, c1: 51, r1: 41 },
+    ];
   }
 
   preload() {
