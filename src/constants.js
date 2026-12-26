@@ -51,7 +51,7 @@ const ART_SCALE = 0.5; // the designers' art is drawn at 2x, so show it at half 
 
 // Stamina (used for sprinting)
 const STAMINA_MAX = 100;
-const STAMINA_DRAIN = 40; // per second while sprinting
+const STAMINA_DRAIN = 50; // per second while sprinting
 const STAMINA_REGEN = 15; // per second otherwise
 const STAMINA_REGEN_HIDDEN = 35; // per second while hiding underwater
 
@@ -61,19 +61,19 @@ const SNEAK_REFILL_RATE = 1; // seconds of sneak refilled per second when you're
 const SNEAK_COOLDOWN_MS = 4000; // if the meter runs out, you can't sneak again for this long
 
 // Oxygen: you can only stay underwater for so long
-const OXYGEN_MAX_SECONDS = 8; // run out and you drown
+const OXYGEN_MAX_SECONDS = 6; // run out and you drown
 const OXYGEN_REFILL_RATE = 3; // refills 3x faster than it drains once you're out of the water
 
 // Predators
 const PREDATOR_SPEED = 20; // walking pace (the player walks at 80)
-const SCENT_RANGE = 80; // they smell you if you get this close (pixels), unless ground is in the way
-const SCENT_RANGE_SNEAK = 40; // sneaking halves it
-const VISION_RANGE = 96; // they see you this far ahead (6 tiles), unless ground or a crate blocks the view
+const SCENT_RANGE = 96; // they smell you if you get this close (pixels), unless ground is in the way
+const SCENT_RANGE_SNEAK = 48; // sneaking halves it
+const VISION_RANGE = 112; // they see you this far ahead (7 tiles), unless ground or a crate blocks the view
 const VISION_RANGE_SNEAK = 56; // sneaking: 3.5 tiles
 const VISION_HALF_ANGLE = 22; // degrees above and below where they're facing
 const SHOW_VISION_CONES = false; // true draws what each predator can see (handy for testing)
-const LOSE_TRACK_MS = 2500; // a chasing predator gives up after this long without seeing or smelling you
-const CHASE_SPEED_MULTIPLIER = 2; // chasing predators move 2x faster than when patrolling
+const LOSE_TRACK_MS = 3500; // a chasing predator gives up after this long without seeing or smelling you
+const CHASE_SPEED_MULTIPLIER = 2.5; // chasing predators move 2.5x faster than when patrolling
 const PREDATOR_JUMP_VELOCITY = -280; // a bit higher than the player's jump, enough to clear a 3-tile pit
 const SENTRY_TURN_MS = 2500; // sentries (S on the map) turn to look the other way this often
 const SEARCH_LOOK_MS = 2500; // after losing you, a predator looks around where it last noticed you this long
