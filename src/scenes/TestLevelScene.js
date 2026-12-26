@@ -3,7 +3,7 @@
 
 // Level map. Each character is one 16x16 tile:
 //   .  empty       #  ground      P  player start
-//   ~  water       D  door (the exit)
+//   ~  water       D  the part (a placeholder block)
 //   E  predator: roams anywhere it can walk, jump, climb or ride to
 //   S  sentry predator: guards one spot and turns to look the other way every few seconds
 //   C  crate (push it, stand on it, hide behind it)
@@ -38,14 +38,14 @@ const TEST_LEVEL = [
   '.....................................................................................C..................................',
   '....................................................................................CC..f......f........................',
   '.................................................f....###...###................^##########..########....................',
-  '.........................................####...###...............###.............................................D..S..',
+  '.........................................####...###...............###.............................................D.....',
   '............f...f................E..............................................................................^######.',
   '........^##########.............####........................................................###.........................',
   '.......................................................................###..............................................',
   '........................................................................................................................',
   '.......................###.................................f............................###.....###.....................',
   '....................C...............................###...###...###...###...............................................',
-  '..P.....Lf......f...C...f.....L....f....J...f.K.f............................K.L.f....E.....f....f..C..f........L...f..f',
+  '..P.....Lf......f...C...f.....L....f..E.J...f.K.f............................K.L.f....E.....f....f..C..f........L...f..f',
   '############~~####################################........................##########~~##################....############',
   '############################################....##........................##############################....############',
 ];
@@ -150,6 +150,7 @@ class TestLevelScene extends Phaser.Scene {
     // Player
     this.player = this.physics.add.sprite(start.x, start.y, 'player').setDepth(1);
     this.player.setCollideWorldBounds(true);
+    this.player.body.setSize(12, 14).setOffset(2, 2).setMaxVelocityY(480); // hitbox fits the body (slips through 1-tile gaps), and falls can't skip through thin floors
     this.physics.add.collider(this.player, this.ground);
     this.physics.add.overlap(this.player, this.doors, () => this.reachDoor());
     this.physics.resume(); // in case the last run ended paused at the door
@@ -173,9 +174,11 @@ class TestLevelScene extends Phaser.Scene {
     this.physics.add.collider(this.predatorGroup, this.ground);
     this.physics.add.collider(this.predatorGroup, this.water);
     this.physics.add.collider(this.predatorGroup, this.crumbles); // only the player's weight breaks them
-    // Crates are solid to predators too (they hop over them), but only the player can push one
+    // Crates are solid to predators too: they shove crates out of their way, and can stand on top of one
     this.physics.add.collider(this.predatorGroup, this.crates, null, (predator, crate) => {
-      crate.body.immovable = true; // just for this bump; update() lets the player push it again
+      const beside = predator.body.bottom > crate.body.top + 4;
+      crate.body.immovable = !beside; // just for this bump; update() lets the player push it again
+      if (beside && predator.body.velocity.x !== 0) crate.setVelocityX(predator.body.velocity.x);
       return true;
     });
 
@@ -251,22 +254,21 @@ class TestLevelScene extends Phaser.Scene {
       .setDepth(10);
   }
 
-  // The end of the level: the materials MC came for, floating over the hidden shortcut back to the start
+  // The end of the level: a placeholder block for the part MC came for. Touch it to grab the part.
   makeDoor(x, y) {
-    this.doors.create(x, y - TILE / 2, 'door');
-    if (!this.materialName()) return;
-    if (!this.textures.exists('material')) {
+    if (!this.textures.exists('part-block')) {
+      // A placeholder block until the designers draw the part
       const g = this.make.graphics({ x: 0, y: 0, add: false });
-      g.fillStyle(COLORS.night).fillCircle(6, 6, 6);
-      g.fillStyle(COLORS.hotPink).fillCircle(6, 6, 5);
-      g.fillStyle(COLORS.peach).fillRect(2, 5, 8, 2).fillRect(5, 2, 2, 8);
-      g.fillStyle(COLORS.white).fillRect(4, 3, 1, 1);
-      g.generateTexture('material', 12, 12);
+      g.fillStyle(COLORS.night).fillRect(0, 0, 16, 16);
+      g.fillStyle(COLORS.magenta).fillRect(1, 1, 14, 14);
+      g.fillStyle(COLORS.hotPink).fillRect(1, 1, 14, 2).fillRect(1, 1, 2, 14);
+      g.fillStyle(COLORS.peach).fillRect(6, 4, 4, 1).fillRect(9, 5, 1, 3).fillRect(7, 8, 2, 1).fillRect(7, 9, 1, 1).fillRect(7, 11, 1, 1); // a "?"
+      g.generateTexture('part-block', 16, 16);
       g.destroy();
     }
-    const item = this.add.image(x, y - TILE * 2, 'material').setDepth(1);
-    this.materialItem = item;
-    this.tweens.add({ targets: item, y: item.y - 3, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const block = this.doors.create(x, y, 'part-block').setDepth(1);
+    this.materialItem = block;
+    this.tweens.add({ targets: block, alpha: 0.6, duration: 600, yoyo: true, repeat: -1 }); // glows so you can spot it
   }
 
   // x, y is the center of the map tile. Objects sit on the bottom of their tile.
@@ -469,6 +471,7 @@ class TestLevelScene extends Phaser.Scene {
 
   makePredator(x, y, sentry) {
     const predator = this.predatorGroup.create(x, y, 'predator').setDepth(1);
+    predator.body.setSize(12, 14).setOffset(2, 2); // a little smaller than the art, so you only get caught when you really touch
     predator.setCollideWorldBounds(true);
     predator.startX = x;
     predator.startY = y;
