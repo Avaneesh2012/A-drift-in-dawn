@@ -46,6 +46,7 @@ const ELEVATOR_SPEED = 40; // px per second
 const ELEVATOR_RISE_TILES = 7; // how far up it goes if the map has no ^ marker above it
 const ELEVATOR_RETURN_MS = 2000; // left at the top this long with nobody on it, it comes back down
 const ELEVATOR_SCALE = 1; // the elevator art is shown at full size (4 tiles wide)
+const SHIP_REPAIR_SECONDS = 2; // hold E this long at your ship to repair it (at the end of each level)
 const ART_SCALE = 0.5; // the designers' art is drawn at 2x, so show it at half size
 
 // Stamina (used for sprinting)
