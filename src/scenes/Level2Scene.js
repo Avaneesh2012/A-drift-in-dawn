@@ -40,14 +40,14 @@ const LEVEL2 = [
 
 // Tuning (change these to make the level easier or harder)
 const LEVEL2_SPEED = 75; // how fast you walk (pixels per second)
-const LEVEL2_OIL_MAX = 20; // seconds of light in a full lamp
-const LEVEL2_OIL_CAN = 8; // seconds of oil in each can
+const LEVEL2_OIL_MAX = 12; // seconds of light in a full lamp
+const LEVEL2_OIL_CAN = 5; // seconds of oil in each can
 const LEVEL2_LIGHT_MAX = 96; // light radius with a full lamp (pixels)
 const LEVEL2_LIGHT_MIN = 30; // light radius when the lamp is almost empty
 const LEVEL2_LIGHT_OUT = 10; // just a glow once the oil is gone: the darkness can reach you
 const LEVEL2_LANTERN_LIGHT = 44; // light radius of a lantern post
 const LEVEL2_SHIP_LIGHT = 60; // light radius of your ship's lights at the start
-const LEVEL2_DARK_SPEED = 36; // how fast the darkness creeps toward you
+const LEVEL2_DARK_SPEED = 44; // how fast the darkness creeps toward you
 const LEVEL2_DARK_FLEE_SPEED = 80; // how fast it backs away from light
 const LEVEL2_ZOOM = 2; // the camera stays zoomed in on the player
 
