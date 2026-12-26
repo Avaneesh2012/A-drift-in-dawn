@@ -240,6 +240,11 @@ class TestLevelScene extends Phaser.Scene {
     // Camera follows the player
     this.cameras.main.setBounds(0, 0, worldWidth, worldHeight);
     this.cameras.main.startFollow(this.player, true, 0.15, 0.15);
+    // Zoomed in on the player. The HUD gets its own unzoomed camera so it stays the same size.
+    if (this.cameraZoom() > 1) {
+      this.cameras.main.setZoom(this.cameraZoom());
+      this.uiCamera = this.cameras.add(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    }
 
     // Controls
     this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S,SPACE,SHIFT,E');
@@ -615,6 +620,7 @@ class TestLevelScene extends Phaser.Scene {
   }
 
   update(time, delta) {
+    this.sortCameras();
     if (this.ended) return;
     this.crates.getChildren().forEach((crate) => (crate.body.immovable = false));
     const seconds = delta / 1000;
@@ -1512,6 +1518,22 @@ class TestLevelScene extends Phaser.Scene {
       this.cameras.main.fadeIn(400, 37, 24, 48);
       this.showNote(all + ' Hold E at your ship to repair it.');
     });
+  }
+
+  // How much the camera zooms in on the player (1 = no zoom)
+  cameraZoom() {
+    return 2;
+  }
+
+  // Each thing is drawn by one camera: the HUD (fixed on screen) by the UI camera, the world by the zoomed one
+  sortCameras() {
+    if (!this.uiCamera) return;
+    for (const obj of this.children.list) {
+      if (obj.cameraSorted) continue;
+      obj.cameraSorted = true;
+      if (obj.scrollFactorX === 0) this.cameras.main.ignore(obj);
+      else this.uiCamera.ignore(obj);
+    }
   }
 
   // After grabbing the last part, does a shortcut take you straight back to the ship? (Level 3 says yes)
