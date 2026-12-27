@@ -1,32 +1,33 @@
 // Level 2: the Labyrinth (World 2). PROTOTYPE made from the storyboard until Angad's designs arrive.
-// Seen from above. A living darkness fills the maze and is afraid of light. Your lamp keeps it back,
-// but the lamp burns oil: as the oil runs low the light shrinks and the darkness creeps closer.
-// If the lamp goes out, the darkness gets you and the level restarts.
-// You start at your crashed ship. Find the fuel crystal at the end of the maze, then bring it back to the ship through the maze and repair the ship.
+// Seen from above. The shadows in this maze are alive, and they are afraid of light. Your lamp keeps
+// them back, but it burns oil: as the oil runs low, the light shrinks.
+// If the lamp goes out, the shadows start seeping into you, like poison. Get back to light (a lantern
+// post or your ship) before the SHADOW bar fills up, or they take you and the level restarts.
+// You start at your crashed ship. Find the gem at the end of the maze, bring it back through the maze, and repair the ship.
 //
 // Map legend (each character is one 16x16 tile):
 //   #  wall          .  floor        P  player start
-//   R  fuel crystal (the materials): bring it back to the ship
-//   L  lantern post (a safe light the darkness won't enter; standing in it tops up your lamp)
+//   R  the gem (the materials): bring it back to the ship
+//   L  lantern post (safe light: standing in it refills your lamp and clears the shadows out of you)
 //   B  stone block (push it)         a, b  pressure plate: opens the sliding door with the same colour
 //   1, 2  sliding door (1 opens when plate a is pressed, 2 when BOTH b plates are pressed)
-//   K  living darkness (starts here)  S  your crashed ship: its lights keep the darkness away
+//   S  your crashed ship: its lights count as a safe light too
 
 const LEVEL2 = [
   '##########################################################',
-  '#...S.............#....................#K....#........#..#',
+  '#...S.............#....................#.....#........#..#',
   '#.......P.........#.........L..........#.....#........#..#',
   '#..####..#..#######..#############..#..#..#..####..#..#..#',
   '#.....#..#....................#.....#..#..#.......L#.....#',
   '#.....#..#....................#.....#..#..#........#.....#',
   '####..#..###################..#..####..#..#############..#',
-  '#K.#..#..#.....#...........#..#..#.....#.....#..#........#',
+  '#..#..#..#.....#...........#..#..#.....#.....#..#........#',
   '#..#..#..#.....#...........#..#..#.....#.....#..#........#',
   '#..#..####..#..#..#######..#..#..#..#######..#..#..#######',
-  '#..#....B....a....#K..........#.....1...L....#.....#.....#',
+  '#..#....B....a....#...........#.....1...L....#.....#.....#',
   '#..#..............#...........#.....1........#.L...#.....#',
   '#..################..##########..#############..####..#..#',
-  '#.................#.....#........#K..........#..#.....#..#',
+  '#.................#.....#........#...........#..#.....#..#',
   '#.................#.....#........#...........#..#.....#..#',
   '##########..#..#######..#..#######..##########..#..#..####',
   '#........#..#..#.....#.....#.......................#.....#',
@@ -35,16 +36,16 @@ const LEVEL2 = [
   '#..#..#..#..#..#..#........#..#..#.....#..B...b.......#..#',
   '#..#..#..#..#..#..#........#..#..#.....#........B...b.#..#',
   '#..#..#..#..####..#..####..#..#..#######..#######..#..#..#',
-  '#...........#K....#.....#.....#..#...........#.....#.....#',
+  '#...........#.....#.....#.....#..#...........#.....#.....#',
   '#...........#.....#.....#.....#..#...........#.....#...L.#',
   '#..##########..#######..#..#..#..#..##########..#######22#',
   '#..............#........#..#..#..#..#...........#..#.....#',
   '#..............#........#..#..#..#..#...........#..#.....#',
   '#..#############..##########..#..#..#..##########..#..####',
-  '#........#........#.....#K....#.....#..#K.#........#.....#',
+  '#........#........#.....#.....#.....#..#..#........#.....#',
   '#........#........#.....#.....#.....#..#..#........#.....#',
   '#######..#..#######..#..#..##########..#..#..####..####..#',
-  '#K.......#...........#.................#........#......R.#',
+  '#........#...........#.................#........#......R.#',
   '#........#...........#.................#........#........#',
   '##########################################################',
 ];
@@ -57,11 +58,11 @@ const LEVEL2_CRYSTAL_BURN = 0.4; // with the crystal, the lamp burns this fast (
 const LEVEL2_PLATE_REACH = 10; // a block (or you) this close to a plate's middle presses it
 const LEVEL2_LIGHT_MAX = 96; // light radius with a full lamp (pixels)
 const LEVEL2_LIGHT_MIN = 30; // light radius when the lamp is almost empty
-const LEVEL2_LIGHT_OUT = 10; // just a glow once the oil is gone: the darkness can reach you
+const LEVEL2_LIGHT_OUT = 10; // just a glow once the oil is gone
 const LEVEL2_LANTERN_LIGHT = 44; // light radius of a lantern post
 const LEVEL2_SHIP_LIGHT = 60; // light radius of your ship's lights at the start
-const LEVEL2_DARK_SPEED = 44; // how fast the darkness creeps toward you
-const LEVEL2_DARK_FLEE_SPEED = 80; // how fast it backs away from light
+const LEVEL2_POISON_SECONDS = 4; // with your lamp out, how long you last in the dark before the shadows take you
+const LEVEL2_POISON_CLEAR = 2; // back in the light, the shadows leave you this many times faster than they came
 const LEVEL2_ZOOM = 2; // the camera stays zoomed in on the player
 const LEVEL2_PUZZLE_COLORS = { 1: COLORS.salmon, 2: COLORS.hotPink }; // each door matches the colour of its plates
 
@@ -98,7 +99,6 @@ class Level2Scene extends Phaser.Scene {
     this.plates = [];
     const doorTiles = {};
     this.lanterns = [];
-    this.darkness = [];
     let start = { x: TILE * 1.5, y: TILE * 1.5 };
 
     this.rows.forEach((row, r) => {
@@ -124,9 +124,8 @@ class Level2Scene extends Phaser.Scene {
           makeRocketTexture(this); // the big rocket (AsteroidScene.js), filling the open space around S
           this.add.image(x, y + TILE / 2, 'rocket').setDepth(1);
           this.shipSpot = { x, y: y + TILE / 2 };
-          this.lanterns.push({ x, y, r: LEVEL2_SHIP_LIGHT }); // the darkness shrinks away from the ship's lights
+          this.lanterns.push({ x, y, r: LEVEL2_SHIP_LIGHT }); // the ship's lights are a safe light
         } else if (cell === 'R') this.crystal = this.physics.add.staticImage(x, y, 'w2-crystal').setDepth(1);
-        else if (cell === 'K') this.darkness.push(this.makeDarkness(c, r));
       });
     });
 
@@ -150,8 +149,7 @@ class Level2Scene extends Phaser.Scene {
     this.hasCrystal = false;
     this.ended = false;
     this.lightRadius = LEVEL2_LIGHT_MAX;
-    this.distances = null; // how far every floor tile is from the player, walking through the maze
-    this.nextPathAt = 0;
+    this.poison = 0; // how far the shadows have seeped into you (0 to 1: at 1 they take you)
     this.tip = null; // the scene object is reused on restart, so forget the last run's text
     this.flashUntil = 0;
     this.lockedTipShown = false;
@@ -159,7 +157,7 @@ class Level2Scene extends Phaser.Scene {
     this.atShip = false;
 
     // The darkness: one dark screen with holes cut out where there is light
-    // (it covers exactly what the camera sees, and the eyes are drawn on top of it)
+    // (it covers exactly what the camera sees)
     if (this.textures.exists('w2-dark')) this.textures.remove('w2-dark');
     this.darkTexture = this.textures.createCanvas('w2-dark', GAME_WIDTH, GAME_HEIGHT);
     this.darkImage = this.add.image(0, 0, 'w2-dark').setOrigin(0, 0).setDepth(10);
@@ -188,6 +186,7 @@ class Level2Scene extends Phaser.Scene {
     // HUD
     this.hud = this.ui(this.add.graphics().setScrollFactor(0).setDepth(20));
     this.ui(this.add.text(72, 4, 'OIL', { ...FONT, color: TEXT_COLORS.salmon }).setScrollFactor(0).setDepth(20));
+    this.shadowLabel = this.ui(this.add.text(72, 15, 'SHADOW', { ...FONT, color: TEXT_COLORS.hotPink }).setScrollFactor(0).setDepth(20).setVisible(false));
     this.statusText = this.ui(this.add
       .text(GAME_WIDTH - 8, 6, '', { ...FONT, color: TEXT_COLORS.peach })
       .setOrigin(1, 0)
@@ -198,7 +197,7 @@ class Level2Scene extends Phaser.Scene {
       .setOrigin(1, 1)
       .setScrollFactor(0)
       .setDepth(20));
-    this.showTip("Get the gem and stay near the light. Don't let the darkness catch you!", 5000);
+    this.showTip('Find the gem and bring it back to your ship. Keep your lamp lit: in the dark, the shadows seep into you.', 5000);
 
     // The HUD camera skips everything in the world
     this.uiCam.ignore(this.children.list.filter((o) => !this.uiObjects.has(o)));
@@ -262,18 +261,6 @@ class Level2Scene extends Phaser.Scene {
       g.fillStyle(COLORS.hotPink).fillTriangle(8, 1, 13, 8, 3, 8).fillTriangle(3, 8, 13, 8, 8, 15);
       g.fillStyle(COLORS.peach).fillTriangle(8, 3, 10, 8, 6, 8);
     });
-    make('w2-dark-body', TILE, TILE, (g) => {
-      g.fillStyle(COLORS.night).fillCircle(8, 8, 8);
-    });
-  }
-
-  // ---- The living darkness ----
-  makeDarkness(c, r) {
-    const x = c * TILE + TILE / 2;
-    const y = r * TILE + TILE / 2;
-    const body = this.add.image(x, y, 'w2-dark-body').setDepth(3);
-    const eyes = this.add.graphics().setDepth(11); // drawn over the darkness, so you see eyes in the dark
-    return { c, r, tc: c, tr: r, x, y, body, eyes, blinkAt: Phaser.Math.Between(1000, 4000) };
   }
 
   isFloor(c, r) {
@@ -284,102 +271,23 @@ class Level2Scene extends Phaser.Scene {
     return this.lanterns.some((l) => Phaser.Math.Distance.Between(x, y, l.x, l.y) < l.r + pad);
   }
 
-  // Walking distance from the player to every floor tile (so the darkness follows the corridors)
-  findPaths() {
-    const pc = Math.floor(this.player.x / TILE);
-    const pr = Math.floor(this.player.y / TILE);
-    const dist = new Map([[pr * this.cols + pc, 0]]);
-    const queue = [[pc, pr]];
-    for (let i = 0; i < queue.length; i++) {
-      const [c, r] = queue[i];
-      const d = dist.get(r * this.cols + c);
-      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nc = c + dc;
-        const nr = r + dr;
-        const key = nr * this.cols + nc;
-        if (!this.isFloor(nc, nr) || dist.has(key)) continue;
-        dist.set(key, d + 1);
-        queue.push([nc, nr]);
-      }
-    }
-    this.distances = dist;
-  }
-
-  // Each darkness creeps along the corridors toward you, hovers at the edge of your light,
-  // and backs away from it (and from lantern posts)
-  updateDarkness(seconds, now) {
-    for (const k of this.darkness) {
-      const toPlayer = Phaser.Math.Distance.Between(k.x, k.y, this.player.x, this.player.y);
-      const tooBright = toPlayer < this.lightRadius - 2 || this.inLanternLight(k.x, k.y, -4);
-      const atTarget = Math.abs(k.x - (k.tc * TILE + TILE / 2)) < 0.5 && Math.abs(k.y - (k.tr * TILE + TILE / 2)) < 0.5;
-
-      if (atTarget || tooBright) {
-        if (atTarget) {
-          k.c = k.tc;
-          k.r = k.tr;
-        }
-        const options = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]
-          .map(([dc, dr]) => [k.c + dc, k.r + dr])
-          .filter(([c, r]) => this.isFloor(c, r));
-        const center = ([c, r]) => ({ x: c * TILE + TILE / 2, y: r * TILE + TILE / 2 });
-        let best = [k.c, k.r];
-        if (tooBright) {
-          // Back away: the spot farthest from your light, out of lantern light if it can
-          let bestScore = -Infinity;
-          for (const o of options) {
-            const p = center(o);
-            const score = Phaser.Math.Distance.Between(p.x, p.y, this.player.x, this.player.y) - (this.inLanternLight(p.x, p.y) ? 200 : 0);
-            if (score > bestScore) {
-              bestScore = score;
-              best = o;
-            }
-          }
-        } else if ((toPlayer > this.lightRadius + 10 || this.oil <= 0) && this.distances) {
-          // Creep closer along the corridors (all the way once the lamp is out), but never into lantern light
-          let bestD = this.distances.get(k.r * this.cols + k.c) ?? Infinity;
-          for (const o of options) {
-            const p = center(o);
-            if (this.inLanternLight(p.x, p.y)) continue;
-            const d = this.distances.get(o[1] * this.cols + o[0]);
-            if (d !== undefined && d < bestD) {
-              bestD = d;
-              best = o;
-            }
-          }
-        }
-        k.tc = best[0];
-        k.tr = best[1];
-      }
-
-      // Move toward the chosen tile
-      const tx = k.tc * TILE + TILE / 2;
-      const ty = k.tr * TILE + TILE / 2;
-      const step = (tooBright ? LEVEL2_DARK_FLEE_SPEED : LEVEL2_DARK_SPEED) * seconds;
-      const dx = tx - k.x;
-      const dy = ty - k.y;
-      const len = Math.hypot(dx, dy);
-      if (len <= step) {
-        k.x = tx;
-        k.y = ty;
-      } else {
-        k.x += (dx / len) * step;
-        k.y += (dy / len) * step;
-      }
-      k.body.setPosition(k.x, k.y);
-
-      // Two pink eyes looking at you (they blink now and then)
-      k.eyes.clear();
-      if (now < k.blinkAt || now > k.blinkAt + 150) {
-        const look = Math.atan2(this.player.y - k.y, this.player.x - k.x);
-        const ox = Math.round(Math.cos(look) * 2);
-        const oy = Math.round(Math.sin(look) * 2);
-        k.eyes.fillStyle(COLORS.hotPink).fillRect(k.x - 4 + ox, k.y - 2 + oy, 2, 2).fillRect(k.x + 2 + ox, k.y - 2 + oy, 2, 2);
-      }
-      if (now > k.blinkAt + 150) k.blinkAt = now + Phaser.Math.Between(2000, 5000);
-
-      // Touched you: only possible once your light is too small to keep it back
-      if (!this.ended && toPlayer < 11) this.caught();
-    }
+  // ---- The shadows ----
+  // With your lamp out and no safe light around you, the shadows seep into you like poison.
+  // Back in the light (a lantern post or the ship), they slowly leave you again.
+  updateShadows(seconds) {
+    const safe = this.oil > 0 || this.inLanternLight(this.player.x, this.player.y);
+    if (safe) this.poison = Math.max(0, this.poison - (seconds * LEVEL2_POISON_CLEAR) / LEVEL2_POISON_SECONDS);
+    else this.poison = Math.min(1, this.poison + seconds / LEVEL2_POISON_SECONDS);
+    // You turn darker as they fill you up
+    const shade = Phaser.Display.Color.Interpolate.ColorWithColor(
+      Phaser.Display.Color.ValueToColor(COLORS.white),
+      Phaser.Display.Color.ValueToColor(COLORS.purple),
+      100,
+      Math.round(this.poison * 100)
+    );
+    if (this.poison > 0) this.player.setTint(Phaser.Display.Color.GetColor(shade.r, shade.g, shade.b));
+    else this.player.clearTint();
+    if (this.poison >= 1) this.caught();
   }
 
   // ---- Puzzles: push blocks onto plates to slide doors open ----
@@ -437,7 +345,7 @@ class Level2Scene extends Phaser.Scene {
         duration: 350,
         ease: 'Quad.easeOut',
       });
-      this.flashStatus(open ? 'A DOOR SLID OPEN!' : 'A DOOR SLID SHUT');
+      this.flashStatus(open ? 'A DOOR OPENED!' : 'A DOOR CLOSED');
     }
   }
 
@@ -448,11 +356,11 @@ class Level2Scene extends Phaser.Scene {
     this.hasCrystal = true;
     this.crystal.disableBody(true, true);
     this.cameras.main.flash(200, 237, 86, 177);
-    this.oil = LEVEL2_OIL_MAX; // the crystal's glow refills your lamp
-    this.showTip('Got the gem! Now get back to your ship.', 3500);
+    this.oil = LEVEL2_OIL_MAX; // the gem's glow refills your lamp
+    this.showTip('You have the gem! Now take it back to your ship.', 3500);
   }
 
-  // Back at the ship with the crystal, and the repair is done
+  // Back at the ship with the gem, and the repair is done
   finishLevel() {
     if (this.ended) return;
     this.ended = true;
@@ -466,7 +374,7 @@ class Level2Scene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(31));
     this.ui(this.add
-      .text(cx, cy + 6, 'Brought the fuel crystal back and repaired the ship.', { ...FONT, color: TEXT_COLORS.peach })
+      .text(cx, cy + 6, 'You brought the gem back and repaired the ship.', { ...FONT, color: TEXT_COLORS.peach })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(31));
@@ -484,7 +392,7 @@ class Level2Scene extends Phaser.Scene {
     this.player.setVelocity(0, 0);
     this.cameras.main.shake(250, 0.01);
     this.ui(this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'THE DARKNESS GOT YOU', { ...FONT, fontSize: '20px', color: TEXT_COLORS.hotPink })
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'THE SHADOWS TOOK YOU', { ...FONT, fontSize: '20px', color: TEXT_COLORS.hotPink })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(31));
@@ -520,10 +428,19 @@ class Level2Scene extends Phaser.Scene {
     this.hud.fillStyle(low ? COLORS.hotPink : COLORS.salmon, 1).fillRect(8, 8, fraction * width, 5);
     this.hud.lineStyle(1, COLORS.peach, 1).strokeRect(7.5, 7.5, width + 1, 6);
 
-    let status = this.hasCrystal ? 'BRING IT BACK TO THE SHIP' : 'FUEL CRYSTAL: FIND IT';
+    // The SHADOW bar only shows up while the shadows are in you
+    this.shadowLabel.setVisible(this.poison > 0);
+    if (this.poison > 0) {
+      this.hud.fillStyle(COLORS.night, 1).fillRect(8, 19, width, 5);
+      this.hud.fillStyle(COLORS.hotPink, 1).fillRect(8, 19, this.poison * width, 5);
+      this.hud.lineStyle(1, COLORS.peach, 1).strokeRect(7.5, 18.5, width + 1, 6);
+    }
+
+    let status = this.hasCrystal ? 'TAKE THE GEM BACK TO THE SHIP' : 'FIND THE GEM';
     if (this.atShip) status = 'HOLD E TO REPAIR THE SHIP';
-    if (this.oil <= 0) status = 'YOUR LAMP WENT OUT!';
-    else if (low) status = 'LOW OIL - HURRY!';
+    if (this.oil <= 0 && this.poison > 0) status = 'THE SHADOWS ARE SEEPING IN. FIND LIGHT!';
+    else if (this.oil <= 0) status = 'YOUR LAMP WENT OUT!';
+    else if (low) status = 'LOW OIL. HURRY!';
     if (this.flashUntil > this.time.now) status = this.flashText;
     this.statusText.setText(status);
 
@@ -573,7 +490,39 @@ class Level2Scene extends Phaser.Scene {
     const flicker = Math.sin(this.time.now / 120) * 1.5;
     for (const l of this.lanterns) hole(l.x, l.y, l.r + flicker);
     ctx.globalCompositeOperation = 'source-over';
+    if (this.poison > 0) this.drawTendrils(ctx);
     this.darkTexture.refresh();
+  }
+
+  // Shadow tendrils reaching in from the edges of the screen toward you: the closer they get, the
+  // closer the shadows are to taking you
+  drawTendrils(ctx) {
+    const px = (this.player.x - this.viewX) * LEVEL2_ZOOM;
+    const py = (this.player.y - this.viewY) * LEVEL2_ZOOM;
+    const t = this.time.now / 1000;
+    const far = Math.hypot(GAME_WIDTH, GAME_HEIGHT) / 2 + 20;
+    const reach = 6 + (1 - this.poison) * (far - 6); // where the tips are, measured from you
+    ctx.strokeStyle = 'rgba(10, 6, 16, 0.95)';
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 12; i++) {
+      const angle = (i / 12) * Math.PI * 2 + Math.sin(t * 0.7 + i) * 0.15;
+      ctx.lineWidth = 6 + (i % 3) * 2;
+      ctx.beginPath();
+      for (let d = far; d >= reach; d -= 8) {
+        const wave = Math.sin(d / 14 - t * 4 + i) * 5; // they wriggle
+        const x = px + Math.cos(angle) * d - Math.sin(angle) * wave;
+        const y = py + Math.sin(angle) * d + Math.cos(angle) * wave;
+        if (d === far) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    // The edges of the screen close in too
+    const glow = ctx.createRadialGradient(px, py, reach * 0.6, px, py, far);
+    glow.addColorStop(0, 'rgba(10, 6, 16, 0)');
+    glow.addColorStop(1, 'rgba(10, 6, 16, ' + (0.5 + this.poison * 0.5) + ')');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   }
 
   update(time, delta) {
@@ -592,7 +541,7 @@ class Level2Scene extends Phaser.Scene {
     if (vx) this.player.setFlipX(vx < 0);
 
     // The lamp burns oil, and the light shrinks as it runs low (it flickers when nearly empty).
-    // Standing in the light of the ship or a lantern post tops it back up. With the crystal it burns slower.
+    // Standing in the light of the ship or a lantern post tops it back up. With the gem it burns slower.
     if (this.inLanternLight(this.player.x, this.player.y)) this.oil = Math.min(LEVEL2_OIL_MAX, this.oil + LEVEL2_LANTERN_REFILL * seconds);
     else this.oil = Math.max(0, this.oil - seconds * (this.hasCrystal ? LEVEL2_CRYSTAL_BURN : 1));
     const fraction = this.oil / LEVEL2_OIL_MAX;
@@ -600,19 +549,16 @@ class Level2Scene extends Phaser.Scene {
     if (this.oil > 0 && fraction < 0.25) target += Math.sin(time / 45) * 3;
     this.lightRadius += (target - this.lightRadius) * Math.min(1, seconds * 6);
 
-    // Back at the ship with the crystal: hold E to repair it
+    // Back at the ship with the gem: hold E to repair it
     this.atShip = this.hasCrystal && Phaser.Math.Distance.Between(this.player.x, this.player.y, this.shipSpot.x, this.shipSpot.y) < 40;
     if (this.atShip && this.keys.E.isDown) {
       this.repair += seconds / SHIP_REPAIR_SECONDS;
       if (this.repair >= 1) return this.finishLevel();
     }
 
-    if (time > this.nextPathAt) {
-      this.findPaths();
-      this.nextPathAt = time + 250;
-    }
     this.updatePuzzles();
-    this.updateDarkness(seconds, time);
+    this.updateShadows(seconds);
+    if (this.ended) return; // the shadows took you
     this.updateCamera();
     this.drawDarkness();
     this.drawHud();

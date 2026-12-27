@@ -58,8 +58,8 @@ const LEVEL3_PAN_SPEED = 50; // how fast a balance's pans move (pixels per secon
 // A tip shown the first time you walk into each area (columns and rows of the map)
 const LEVEL3_HINTS = [
   { c0: 1, c1: 30, r0: 22, r1: 25, text: 'No predators here. Use weight to climb the tower!' },
-  { c0: 6, c1: 26, r0: 15, r1: 19, text: 'This gate opens with EXACTLY 3 on the plate.' },
-  { c0: 3, c1: 12, r0: 1, r1: 10, text: 'Heavier side sinks. Iron = 2, crate = 1, you = 1.' },
+  { c0: 6, c1: 26, r0: 15, r1: 19, text: 'This gate only opens with a weight of EXACTLY 3 on the plate.' },
+  { c0: 3, c1: 12, r0: 1, r1: 10, text: 'The heavier side sinks. Iron = 2, crate = 1, you = 1.' },
 ];
 
 const LEVEL3_COLORS = {
@@ -112,6 +112,9 @@ class Level3Scene extends TestLevelScene {
   sections() {
     return [];
   }
+
+  // The tower has its own stone look (in create), not World 1's jungle
+  dressWorld() {}
 
   preload() {
     for (const [key, s] of Object.entries(SPRITES_W3)) {
@@ -399,7 +402,7 @@ class Level3Scene extends TestLevelScene {
       if (!car || s.loaded) continue;
       const b = this.player.body;
       if (b.right > car.x - 8 && b.left < car.x + 72 && Math.abs(b.bottom - car.y - 13) < 6) {
-        this.statusText.setText('PUSH A BLOCK ONTO THE SCALE');
+        this.statusText.setText('PUSH A CRATE ONTO THE SCALE TO POWER THE LIFT');
       }
     }
 
@@ -542,7 +545,7 @@ class Level3Scene extends TestLevelScene {
         tile.body.enable = !open;
         this.tweens.add({ targets: tile, alpha: open ? 0.12 : 1, duration: 300 });
       }
-      if (open) this.showNote('A GATE SLID OPEN!');
+      if (open) this.showNote('A GATE OPENED!');
     }
   }
 
@@ -553,7 +556,7 @@ class Level3Scene extends TestLevelScene {
       if (gate.open || !gate.plates.length) continue;
       const near = Math.abs(this.player.x - (gate.c * TILE + TILE / 2)) < 64;
       if (near && this.player.y > gate.r0 * TILE - TILE && this.player.y < (gate.r1 + 1) * TILE + TILE) {
-        this.statusText.setText('PLATE NEEDS EXACTLY ' + gate.plates[0].need + ' (R: RESET CRATES)');
+        this.statusText.setText('THE PLATE NEEDS EXACTLY ' + gate.plates[0].need + ' (R: RESET CRATES)');
         return;
       }
     }
@@ -639,7 +642,7 @@ class Level3Scene extends TestLevelScene {
     this.respawning = true;
     this.cameras.main.shake(200, 0.008);
     const note = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, message + '\nBack to the statue', {
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, message + '\nBack to the last statue', {
         ...FONT,
         fontSize: '16px',
         color: TEXT_COLORS.hotPink,

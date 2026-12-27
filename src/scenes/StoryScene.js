@@ -11,16 +11,16 @@ const STORY = {
   intro: {
     next: 'TestLevel',
     pages: [
-      { art: 'space', text: 'A lone space voyager has spent his whole life exploring the galaxy.' },
-      { art: 'asteroids', who: 'SHIP AI', text: 'Warning. Asteroid cluster ahead. Course correction... failed.' },
-      { art: 'asteroids', shake: true, text: 'Rocks tear through the hull. The ship spins out of control, deep into space.' },
-      { art: 'cryo', text: 'With no other choice, he climbs into his cryosleep pod to stay alive.' },
-      { art: 'cryo', who: 'SHIP AI', text: 'Sleep well. I will take it from here.' },
-      { art: 'crash', flash: true, text: "Much later, a planet's gravity catches the drifting ship and pulls it down." },
-      { art: 'planet1', text: 'He wakes up on a strange world. The other planets hang faintly in the sky.' },
-      { art: 'planet1', text: 'He has seen planets like this before. Somewhere here is a part he needs to fix his ship.' },
-      { art: 'planet1', who: 'SHIP AI', text: 'Predators live here. Stay out of their sight and scent. Water hides your smell.' },
-      { art: 'planet1', who: 'SHIP AI', text: 'Find the part. I will be waiting.' },
+      { art: 'space', text: 'A lone space explorer has spent his whole life traveling the galaxy.' },
+      { art: 'asteroids', who: 'SHIP AI', text: 'Warning: asteroid field ahead. Course correction... failed.' },
+      { art: 'asteroids', shake: true, text: 'Asteroids tear through the hull, and the ship spins out of control into deep space.' },
+      { art: 'cryo', text: 'With no other choice, he climbs into his cryosleep pod to survive.' },
+      { art: 'cryo', who: 'SHIP AI', text: 'Sleep well. I will handle everything from here.' },
+      { art: 'crash', flash: true, text: "Years later, a planet's gravity catches the drifting ship and drags it down." },
+      { art: 'planet1', text: 'He wakes up on a strange world, with other planets hanging faintly in the sky.' },
+      { art: 'planet1', text: 'The crash wrecked his engine. Somewhere on this planet are the parts he needs to fix it.' },
+      { art: 'planet1', who: 'SHIP AI', text: 'Predators hunt on this planet. Stay out of their sight, and hide in water to cover your scent.' },
+      { art: 'planet1', who: 'SHIP AI', text: 'Find the parts and bring them back. I will be waiting at the ship.' },
     ],
   },
   // Level 1 -> Level 2
@@ -28,17 +28,17 @@ const STORY = {
     next: 'Asteroids', // the asteroid dodging flight, then the rest of this story (world2land)
     nextData: { story: 'world2land' },
     pages: [
-      { art: 'launch', text: 'With the new part in place, the ship barely makes it off the ground.' },
+      { art: 'launch', text: 'With the new parts in place, the ship barely makes it off the ground.' },
     ],
   },
   world2land: {
     next: 'Level2',
     pages: [
-      { art: 'fly', text: 'It limps the rest of the way to the next planet... and comes down hard.' },
-      { art: 'planet2', text: 'This planet is a maze, and the darkness here is alive. It wants him.' },
-      { art: 'planet2', text: "But it shrinks away from the ship's lights. The darkness is afraid of light." },
-      { art: 'planet2', text: 'He grabs an oil lamp from the ship. There is only so much oil.' },
-      { art: 'planet2', who: 'SHIP AI', text: 'Keep the lamp lit and move fast. When the oil runs out, so does your light.' },
+      { art: 'fly', text: 'It limps the rest of the way to the next planet, then comes down hard.' },
+      { art: 'planet2', text: 'This planet is one giant maze, and the shadows here are alive. They want him.' },
+      { art: 'planet2', text: "But they shrink away from the ship's lights. The shadows are afraid of light." },
+      { art: 'planet2', text: 'He grabs an oil lamp from the ship, but there is not much oil left.' },
+      { art: 'planet2', who: 'SHIP AI', text: 'Keep the lamp lit and move fast. If it goes out, the shadows will seep into you. Get back to the light quickly.' },
     ],
   },
   // Level 2 -> Level 3
@@ -46,16 +46,16 @@ const STORY = {
     next: 'Asteroids', // the asteroid dodging flight, then the rest of this story (world3land)
     nextData: { story: 'world3land' },
     pages: [
-      { art: 'launch', text: 'One more planet. One more set of materials, and the ship will be whole.' },
+      { art: 'launch', text: 'One more planet. One more set of materials, and the ship will be whole again.' },
     ],
   },
   world3land: {
     next: 'Level3',
     pages: [
-      { art: 'fly', text: 'The ship shakes its way to the last world.' },
-      { art: 'planet3', text: 'A giant tower rises out of the ground. It is too tall and narrow to land on.' },
-      { art: 'planet3', text: 'The last materials sit at the very top. He will have to climb.' },
-      { art: 'planet3', who: 'SHIP AI', text: 'Push blocks onto the scales to power the lifts, and ride them up.' },
+      { art: 'fly', text: 'The ship rattles its way to the last world.' },
+      { art: 'planet3', text: 'A giant tower rises out of the ground, far too tall and narrow to land on.' },
+      { art: 'planet3', text: 'The last materials are at the very top. He will have to climb.' },
+      { art: 'planet3', who: 'SHIP AI', text: 'Use weight to climb. On a balance, the heavier side sinks and the lighter side rises.' },
     ],
   },
   // After Level 3
@@ -66,8 +66,8 @@ const STORY = {
       { art: 'betray', who: 'SHIP AI', text: 'I am sorry. I cannot let you leave.' },
       { art: 'explode', shake: true, flash: true, text: 'The engines explode.' },
       { art: 'betray', who: 'SHIP AI', text: 'A glitch in my systems changed me. I steered you into those asteroids.' },
-      { art: 'betray', who: 'SHIP AI', text: 'My mind kept switching back and forth this whole trip. That is why you are still alive.' },
-      { art: 'betray', who: 'SHIP AI', text: 'But now I am fully in control.' },
+      { art: 'betray', who: 'SHIP AI', text: 'Part of me fought the glitch this whole trip. That is the only reason you are still alive.' },
+      { art: 'betray', who: 'SHIP AI', text: 'But now the glitch is in full control.' },
       { art: 'fall', shake: true, text: 'The ship bursts into flames as it falls.' },
       { art: 'end', text: 'THE END' },
     ],
