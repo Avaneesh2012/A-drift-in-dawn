@@ -1747,11 +1747,16 @@ class TestLevelScene extends Phaser.Scene {
 
   // A message near the top of the screen that fades out after a few seconds
   showNote(text) {
+    if (this.noteText && this.noteText.active) { // one message at a time, so they never overlap
+      this.tweens.killTweensOf(this.noteText);
+      this.noteText.destroy();
+    }
     const note = this.add
       .text(GAME_WIDTH / 2, 48, text, { ...FONT, color: TEXT_COLORS.peach })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(10);
+    this.noteText = note;
     this.sortCameras(); // only the HUD camera draws it, so it never shows up twice
     this.tweens.add({ targets: note, alpha: 0, delay: 3500, duration: 500, onComplete: () => note.destroy() });
   }
