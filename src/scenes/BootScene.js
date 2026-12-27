@@ -33,7 +33,7 @@ class BootScene extends Phaser.Scene {
     this.makeBox('player', TILE, TILE, COLORS.peach, null, COLORS.night);
     this.makeBox('predator', TILE, TILE, COLORS.hotPink, null, COLORS.white);
     this.makeBox('ground', TILE, TILE, COLORS.purple, COLORS.magenta);
-    this.makeBox('water', TILE, TILE, COLORS.deepPurple, null);
+    this.makeBox('water', TILE, TILE, 0x3d6fd6, null); // blue, so pools read as water
     this.makeBox('door', TILE, TILE * 2, COLORS.purple, COLORS.salmon);
     this.makeBox('crumble', TILE, TILE, COLORS.purple, COLORS.salmon);
     this.makeThorns();
@@ -92,8 +92,10 @@ class BootScene extends Phaser.Scene {
       g.fillRect(8, 11, 2, 1);
     }
     if (key === 'water') {
-      g.fillStyle(COLORS.salmon, 1); // a little wave line on top
-      g.fillRect(0, 0, width, 1);
+      g.fillStyle(0xbfe3ff, 1); // a bright wavy surface on top
+      g.fillRect(0, 0, width, 2);
+      g.fillRect(2, 2, 4, 1);
+      g.fillRect(10, 2, 4, 1);
       g.fillRect(3, 3, 4, 1);
       g.fillRect(10, 6, 3, 1);
     }
