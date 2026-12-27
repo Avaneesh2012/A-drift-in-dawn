@@ -62,7 +62,7 @@ const LEVEL2_LANTERN_LIGHT = 44; // light radius of a lantern post
 const LEVEL2_SHIP_LIGHT = 60; // light radius of your ship's lights at the start
 const LEVEL2_DARK_SPEED = 44; // how fast the darkness creeps toward you
 const LEVEL2_DARK_FLEE_SPEED = 80; // how fast it backs away from light
-const LEVEL2_ZOOM = 1.5; // the camera stays zoomed in on the player
+const LEVEL2_ZOOM = 2; // the camera stays zoomed in on the player
 const LEVEL2_PUZZLE_COLORS = { 1: COLORS.salmon, 2: COLORS.hotPink }; // each door matches the colour of its plates
 
 class Level2Scene extends Phaser.Scene {
