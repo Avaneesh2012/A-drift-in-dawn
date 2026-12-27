@@ -55,7 +55,7 @@ const LEVEL3 = [
 // Column of each V -> which of Niko's elevators it looks like
 const LEVEL3_ELEVATORS = { 27: 'lift', 35: 'cage', 47: 'gear' };
 
-const LEVEL3_ZOOM = 2; // the camera shows the tower 2x bigger, following the player
+const LEVEL3_ZOOM = 1.5; // the camera shows the tower 2x bigger, following the player
 
 const LEVEL3_COLORS = {
   wall: 0x474d4d, // tower wall behind everything
