@@ -543,7 +543,12 @@ class TestLevelScene extends Phaser.Scene {
 
   // Back to its starting spot, calm
   resetPredator(predator) {
-    predator.setPosition(predator.startX, predator.startY).setVelocity(0, 0);
+    predator.body.reset(predator.startX, predator.startY); // reset() also clears the fall: speed and touching flags
+    predator.setAngle(0);
+    predator.searchNode = null;
+    predator.waitingForCar = false;
+    predator.alertUntil = 0;
+    predator.lookUntil = 0;
     predator.body.setAllowGravity(true);
     predator.dir = predator.sentry ? -1 : 1; // 1 = facing right, -1 = facing left
     predator.state = predator.sentry ? 'guard' : 'roam'; // also 'chase' and 'search'
@@ -647,6 +652,7 @@ class TestLevelScene extends Phaser.Scene {
     if (this.ended) return; // drowned
     this.updatePredators();
     this.drawHud(time);
+    this.drawPartArrow();
     this.updatePuzzles();
     this.gateHint();
     this.updateRepair(seconds);
@@ -1546,7 +1552,8 @@ class TestLevelScene extends Phaser.Scene {
     block.disableBody(true, true);
     this.partsFound += 1;
     if (this.partsFound < this.partsTotal) {
-      return this.showNote('Found a part! ' + this.partsFound + ' of ' + this.partsTotal + '. Find the rest.');
+      this.checkpoint = { x: block.x, y: block.y }; // grabbing a part saves your progress
+      return this.showNote('Found a part! ' + this.partsFound + ' of ' + this.partsTotal + '. Progress saved.');
     }
     this.hasPart = true;
     const all = this.partsTotal > 1 ? 'Got all ' + this.partsTotal + ' parts!' : 'Got the ' + this.materialName() + '!';
@@ -1566,7 +1573,7 @@ class TestLevelScene extends Phaser.Scene {
 
   // How much the camera zooms in on the player (1 = no zoom)
   cameraZoom() {
-    return 2;
+    return 1.5;
   }
 
   // Each thing is drawn by one camera: the HUD (fixed on screen) by the UI camera, the world by the zoomed one
@@ -1746,6 +1753,26 @@ class TestLevelScene extends Phaser.Scene {
   }
 
   // A message near the top of the screen that fades out after a few seconds
+  // A pink arrow near the edge of the screen: points to the nearest part you haven't found (then to your ship)
+  drawPartArrow() {
+    if (!this.partArrow) this.partArrow = this.add.graphics().setScrollFactor(0).setDepth(9);
+    const g = this.partArrow.clear();
+    let target = this.hasPart ? this.shipSpot : null;
+    if (!this.hasPart && this.doors) {
+      let best = Infinity;
+      this.doors.getChildren().forEach((d) => {
+        const dist = d.active ? Phaser.Math.Distance.Between(this.player.x, this.player.y, d.x, d.y) : Infinity;
+        if (dist < best) { best = dist; target = d; }
+      });
+    }
+    if (!target || Phaser.Math.Distance.Between(this.player.x, this.player.y, target.x, target.y) < 100) return;
+    const a = Phaser.Math.Angle.Between(this.player.x, this.player.y, target.x, target.y);
+    const x = GAME_WIDTH / 2 + Math.cos(a) * 120;
+    const y = GAME_HEIGHT / 2 + Math.sin(a) * 95;
+    const p = (t, r) => [x + Math.cos(a + t) * r, y + Math.sin(a + t) * r];
+    g.fillStyle(COLORS.hotPink, 0.9).fillTriangle(...p(0, 8), ...p(2.5, 6), ...p(-2.5, 6));
+  }
+
   showNote(text) {
     if (this.noteText && this.noteText.active) { // one message at a time, so they never overlap
       this.tweens.killTweensOf(this.noteText);
