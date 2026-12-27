@@ -1573,7 +1573,7 @@ class TestLevelScene extends Phaser.Scene {
 
   // How much the camera zooms in on the player (1 = no zoom)
   cameraZoom() {
-    return 1.5;
+    return 2;
   }
 
   // Each thing is drawn by one camera: the HUD (fixed on screen) by the UI camera, the world by the zoomed one
