@@ -198,7 +198,7 @@ class Level2Scene extends Phaser.Scene {
       .setOrigin(1, 1)
       .setScrollFactor(0)
       .setDepth(20));
-    this.showTip("Your ship's lights keep the darkness away. Out in the maze, only your oil lamp does, and there is no spare oil: stand in a lantern's light to top it up. Push blocks onto the plates to slide doors open (R puts the blocks back). Find the fuel crystal and bring it back here.", 8000);
+    this.showTip("Get the gem and stay near the light. Don't let the darkness catch you!", 5000);
 
     // The HUD camera skips everything in the world
     this.uiCam.ignore(this.children.list.filter((o) => !this.uiObjects.has(o)));
@@ -449,7 +449,7 @@ class Level2Scene extends Phaser.Scene {
     this.crystal.disableBody(true, true);
     this.cameras.main.flash(200, 237, 86, 177);
     this.oil = LEVEL2_OIL_MAX; // the crystal's glow refills your lamp
-    this.showTip('You got the fuel crystal! Its glow refilled your lamp, and now the lamp burns much slower. Find your way back to the ship and repair it.', 4500);
+    this.showTip('Got the gem! Now get back to your ship.', 3500);
   }
 
   // Back at the ship with the crystal, and the repair is done
