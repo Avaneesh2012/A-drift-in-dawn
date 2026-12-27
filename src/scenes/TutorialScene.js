@@ -30,17 +30,17 @@ const TUTORIAL_LEVEL = [
 // Each tip shows once the player reaches its column. If you get caught, hurt or fall,
 // you go back to the checkpoint [column, row] of the last tip you reached.
 const TUTORIAL_TIPS = [
-  { column: 0, checkpoint: [2, 13], text: 'Move with the Arrow keys or A / D' },
-  { column: 8, checkpoint: [8, 13], text: 'Jump with Up, W or Space' },
-  { column: 18, checkpoint: [18, 13], text: 'Jump over the gaps. For the long one, hold Shift to sprint, then jump' },
-  { column: 34, checkpoint: [34, 13], text: 'Hold Up on the vine to climb it. Walk off at the top' },
-  { column: 48, checkpoint: [48, 13], text: 'Land on the spring to bounce up high' },
-  { column: 63, checkpoint: [63, 13], text: 'Walk into the crate to push it to the wall. Stand on it to climb over' },
-  { column: 73, checkpoint: [73, 13], text: 'Step onto the elevator to ride it. Stand next to one to call it' },
-  { column: 89, checkpoint: [89, 13], text: 'Predators see a short way in front of them. Crates block their view: hide behind them' },
-  { column: 97, checkpoint: [97, 13], text: 'Up close they smell you. Hold Down or S to sneak: they see and smell less. When it looks away, sneak to the hole' },
-  { column: 104, checkpoint: [106, 16], text: 'Ground blocks sight and smell. Climb out at the end of the tunnel' },
-  { column: 137, checkpoint: [137, 13], text: "Drop into the water to hide: predators can't see or smell you there, and they're scared of water. Watch your OXYGEN bar" },
+  { column: 0, checkpoint: [2, 13], text: 'Move with the arrow keys or A and D.' },
+  { column: 8, checkpoint: [8, 13], text: 'Jump with Up, W, or Space.' },
+  { column: 18, checkpoint: [18, 13], text: 'Jump over the gaps. For the long one, hold Shift to sprint, then jump.' },
+  { column: 34, checkpoint: [34, 13], text: 'Hold Up to climb the vine, then walk off at the top.' },
+  { column: 48, checkpoint: [48, 13], text: 'Land on the spring to bounce up high.' },
+  { column: 63, checkpoint: [63, 13], text: 'Push the crate against the wall, then stand on it to climb over.' },
+  { column: 73, checkpoint: [73, 13], text: 'Step onto the elevator to ride it, or stand next to it to call it.' },
+  { column: 89, checkpoint: [89, 13], text: 'Predators can only see a short way ahead. Hide behind crates to block their view.' },
+  { column: 97, checkpoint: [97, 13], text: 'Up close, they can smell you. Hold Down or S to sneak so they notice you less. When it looks away, sneak to the hole.' },
+  { column: 104, checkpoint: [106, 16], text: 'Predators cannot see or smell you through the ground. Climb out at the end of the tunnel.' },
+  { column: 137, checkpoint: [137, 13], text: "Drop into the water to hide. Predators can't see or smell you there, and they're afraid of water. Watch your OXYGEN bar!" },
   { column: 153, checkpoint: null, text: 'Touch the glowing block to finish!' },
 ];
 
@@ -159,7 +159,7 @@ class TutorialScene extends TestLevelScene {
       .setScrollFactor(0)
       .setDepth(31);
     this.add
-      .text(cx, cy + 14, 'Enter: play the level      Esc: menu', { ...FONT, color: TEXT_COLORS.salmon })
+      .text(cx, cy + 14, 'Enter: play Level 1      Esc: menu', { ...FONT, color: TEXT_COLORS.salmon })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(31);
