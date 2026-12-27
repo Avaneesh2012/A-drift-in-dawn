@@ -187,6 +187,7 @@ class TestLevelScene extends Phaser.Scene {
       faces.left = !isWall(c - 1, r);
       faces.right = !isWall(c + 1, r);
     });
+    this.dressWorld();
 
     // Player
     this.player = this.physics.add.sprite(start.x, start.y, 'player').setDepth(1);
@@ -232,7 +233,7 @@ class TestLevelScene extends Phaser.Scene {
     });
     // Thorns hurt
     this.physics.add.overlap(this.player, this.thorns, () => {
-      if (!TEST_MODE) this.endLevel('OUCH! THORNS', false);
+      if (!TEST_MODE) this.endLevel('THE THORNS GOT YOU', false);
     });
 
     // Elevators: stand on one to ride it
@@ -321,6 +322,21 @@ class TestLevelScene extends Phaser.Scene {
     const block = this.doors.create(x, y, 'part-block').setDepth(1);
     this.partsTotal += 1;
     this.tweens.add({ targets: block, alpha: 0.6, duration: 600, yoyo: true, repeat: -1 }); // glows so you can spot it
+  }
+
+  // World 1's look: jungle soil with grass on top, cracked soil for crumbling blocks, and dark
+  // leaves behind everything. Drawn in code in the colours of Angad's plants, until the designers
+  // make real tiles. (Level 3 has its own stone look.)
+  dressWorld() {
+    makeJungleTextures(this);
+    const width = this.rows[0].length * TILE;
+    this.add.tileSprite(0, 0, width, this.worldHeight, 'w1-back').setOrigin(0, 0).setDepth(-3);
+    this.ground.getChildren().forEach((tile) => {
+      const c = Math.floor(tile.x / TILE);
+      const r = Math.floor(tile.y / TILE);
+      tile.setTexture(this.wallTiles.has(c + ',' + (r - 1)) ? 'w1-soil' : 'w1-grass'); // grass only where nothing is on top
+    });
+    this.crumbles.getChildren().forEach((block) => block.setTexture('w1-crumble'));
   }
 
   // x, y is the center of the map tile. Objects sit on the bottom of their tile.
@@ -827,7 +843,7 @@ class TestLevelScene extends Phaser.Scene {
       const pb = this.player.body.center;
       const touching = Math.abs(pb.x - predator.body.center.x) < 15 && Math.abs(pb.y - predator.body.center.y) < 17;
       if (!this.hidden && !TEST_MODE && touching) {
-        this.endLevel('IT CAUGHT YOU!', false);
+        this.endLevel('A PREDATOR CAUGHT YOU', false);
         return;
       }
     }
@@ -854,7 +870,7 @@ class TestLevelScene extends Phaser.Scene {
     }
     if (warned && now - (this.lastHowlAt || -Infinity) > 6000) {
       this.lastHowlAt = now;
-      this.showNote('A predator howled - the others are on alert!');
+      this.showNote('A predator howled. The others are on alert!');
     }
   }
 
@@ -1537,10 +1553,10 @@ class TestLevelScene extends Phaser.Scene {
     this.drawBar(HUD_BAR_Y[2], this.oxygen / OXYGEN_MAX_SECONDS, lowOxygen ? COLORS.hotPink : COLORS.white);
 
     let status = '';
-    if (this.hidden) status = lowOxygen ? 'HIDDEN - GET AIR!' : 'HIDDEN (UNDERWATER)';
-    else if (this.chased) status = this.seen ? 'IT SEES YOU - RUN!' : 'IT SMELLS YOU - RUN!';
+    if (this.hidden) status = lowOxygen ? 'HIDDEN. GET AIR SOON!' : 'HIDDEN UNDERWATER';
+    else if (this.chased) status = this.seen ? 'IT SEES YOU. RUN!' : 'IT SMELLS YOU. RUN!';
     else if (this.sneaking) status = 'SNEAKING';
-    else if (this.sneakBlocked && coolingDown) status = 'SNEAK COOLDOWN';
+    else if (this.sneakBlocked && coolingDown) status = 'SNEAK IS RECHARGING';
     this.statusText.setText(status);
   }
 
@@ -1553,11 +1569,11 @@ class TestLevelScene extends Phaser.Scene {
     this.partsFound += 1;
     if (this.partsFound < this.partsTotal) {
       this.checkpoint = { x: block.x, y: block.y }; // grabbing a part saves your progress
-      return this.showNote('Found a part! ' + this.partsFound + ' of ' + this.partsTotal + '. Progress saved.');
+      return this.showNote('You found a part (' + this.partsFound + ' of ' + this.partsTotal + '). Progress saved.');
     }
     this.hasPart = true;
-    const all = this.partsTotal > 1 ? 'Got all ' + this.partsTotal + ' parts!' : 'Got the ' + this.materialName() + '!';
-    if (!this.shortcutHome()) return this.showNote(all + ' Go back to your rocket and hold E to repair it.');
+    const all = this.partsTotal > 1 ? 'You have all ' + this.partsTotal + ' parts!' : 'You have the ' + this.materialName() + '!';
+    if (!this.shortcutHome()) return this.showNote(all + ' Go back to your ship and hold E to repair it.');
     // Level 3: the hidden shortcut takes you back to your ship
     this.physics.pause();
     this.cameras.main.fadeOut(400, 37, 24, 48);
@@ -1717,7 +1733,7 @@ class TestLevelScene extends Phaser.Scene {
         tile.body.enable = !open;
         this.tweens.add({ targets: tile, alpha: open ? 0.12 : 1, duration: 300 });
       }
-      if (open) this.showNote('A GATE SLID OPEN!');
+      if (open) this.showNote('A GATE OPENED!');
     }
   }
 
@@ -1824,7 +1840,7 @@ class TestLevelScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(31);
     this.add
-      .text(cx, cy + 6, (this.partsTotal > 1 ? 'Found all ' + this.partsTotal + ' parts' : 'Got the ' + this.materialName()) + ' and repaired the ship.', { ...FONT, color: TEXT_COLORS.peach })
+      .text(cx, cy + 6, 'You found ' + (this.partsTotal > 1 ? 'all ' + this.partsTotal + ' parts' : 'the ' + this.materialName()) + ' and repaired the ship.', { ...FONT, color: TEXT_COLORS.peach })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(31);
@@ -1846,7 +1862,7 @@ class TestLevelScene extends Phaser.Scene {
     this.respawning = true;
     this.cameras.main.shake(200, 0.008);
     const note = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, [message, 'Back to the checkpoint'], {
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, [message, 'Back to the last checkpoint'], {
         ...FONT,
         fontSize: '16px',
         color: TEXT_COLORS.hotPink,
@@ -1928,4 +1944,49 @@ function heapPop(heap) {
     }
   }
   return top;
+}
+
+// World 1 tiles drawn in code, in the colours of Angad's plants
+function makeJungleTextures(scene) {
+  const LEAF_DARK = 0x522d60;
+  const LEAF = 0x80426e;
+  const LEAF_LIGHT = 0xf2a67b;
+  const make = (key, w, h, draw) => {
+    if (scene.textures.exists(key)) return;
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    draw(g);
+    g.generateTexture(key, w, h);
+    g.destroy();
+  };
+  const soil = (g) => {
+    g.fillStyle(COLORS.deepPurple).fillRect(0, 0, TILE, TILE);
+    g.fillStyle(LEAF_DARK).fillRect(2, 5, 2, 1).fillRect(10, 3, 3, 1).fillRect(6, 10, 2, 1).fillRect(12, 12, 2, 1).fillRect(1, 13, 2, 1);
+    g.fillStyle(COLORS.night).fillRect(5, 6, 1, 3).fillRect(6, 8, 2, 1).fillRect(13, 7, 1, 2); // little roots
+    g.fillStyle(LEAF_LIGHT).fillRect(9, 13, 1, 1); // a pebble
+  };
+  // Soil with grass on top
+  make('w1-grass', TILE, TILE, (g) => {
+    soil(g);
+    g.fillStyle(LEAF).fillRect(0, 0, TILE, 3);
+    g.fillRect(1, 3, 2, 1).fillRect(6, 3, 1, 2).fillRect(10, 3, 2, 1).fillRect(14, 3, 1, 2); // grass hanging over the edge
+    g.fillStyle(COLORS.magenta).fillRect(0, 0, TILE, 1);
+    g.fillStyle(LEAF_LIGHT).fillRect(4, 0, 1, 1).fillRect(12, 0, 1, 1); // tiny flowers
+  });
+  // Soil under other soil
+  make('w1-soil', TILE, TILE, soil);
+  // A crumbling block: cracked, paler soil
+  make('w1-crumble', TILE, TILE, (g) => {
+    g.fillStyle(LEAF_DARK).fillRect(0, 0, TILE, TILE);
+    g.fillStyle(LEAF).fillRect(0, 0, TILE, 2);
+    g.fillStyle(COLORS.salmon).fillRect(4, 2, 1, 5).fillRect(5, 6, 3, 1).fillRect(10, 8, 1, 6).fillRect(8, 11, 2, 1).fillRect(12, 3, 1, 3);
+    g.lineStyle(1, COLORS.night).strokeRect(0.5, 0.5, TILE - 1, TILE - 1);
+  });
+  // Dark jungle leaves far behind everything (kept dim so the level stays easy to read)
+  make('w1-back', 64, 64, (g) => {
+    g.fillStyle(0x2b1b38).fillRect(0, 0, 64, 64);
+    g.fillStyle(0x32203f);
+    g.fillEllipse(12, 14, 18, 7).fillEllipse(44, 8, 14, 6).fillEllipse(30, 34, 20, 8).fillEllipse(54, 46, 16, 7).fillEllipse(10, 54, 14, 6);
+    g.fillStyle(COLORS.night).fillRect(21, 0, 1, 64).fillRect(50, 0, 1, 64); // hanging vines
+    g.fillStyle(0x3a2547).fillRect(21, 20, 3, 1).fillRect(18, 44, 3, 1).fillRect(50, 30, 3, 1).fillRect(47, 56, 3, 1);
+  });
 }
