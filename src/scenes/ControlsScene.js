@@ -11,12 +11,12 @@ class ControlsScene extends Phaser.Scene {
     this.add.text(cx, 40, 'CONTROLS', { ...FONT, fontSize: '18px', color: TEXT_COLORS.hotPink }).setOrigin(0.5);
 
     const controls = [
-      ['Move', 'Arrow keys or A / D'],
-      ['Jump', 'Up, W or Space'],
+      ['Move', 'Arrow keys or A and D'],
+      ['Jump', 'Up, W, or Space'],
       ['Sneak', 'Hold Down or S'],
       ['Hide', 'Drop into water'],
       ['Sprint', 'Hold Shift (uses stamina)'],
-      ['Climb', 'Up / Down on a vine or ladder'],
+      ['Climb', 'Up or Down on a vine or ladder'],
       ['Repair ship', 'Hold E at your ship'],
       ['Menu', 'Esc'],
     ];
