@@ -1755,7 +1755,7 @@ class TestLevelScene extends Phaser.Scene {
   // A message near the top of the screen that fades out after a few seconds
   // A pink arrow near the edge of the screen: points to the nearest part you haven't found (then to your ship)
   drawPartArrow() {
-    if (!this.partArrow) this.partArrow = this.add.graphics().setScrollFactor(0).setDepth(9);
+    if (!this.partArrow || !this.partArrow.scene) this.partArrow = this.add.graphics().setScrollFactor(0).setDepth(9);
     const g = this.partArrow.clear();
     let target = this.hasPart ? this.shipSpot : null;
     if (!this.hasPart && this.doors) {
