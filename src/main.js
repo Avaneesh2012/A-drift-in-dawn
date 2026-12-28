@@ -108,8 +108,9 @@ function adminChoose(choice) {
     });
     game.scene.start(choice.go[0], choice.go[1]);
   } else {
+    const scene = adminPaused.find((s) => s.player) || adminScene(); // the level that was open under the menu
     adminClose();
-    const message = choice.run(adminScene());
+    const message = choice.run(scene);
     if (message) adminToast(message);
   }
 }
